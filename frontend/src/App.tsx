@@ -6,6 +6,7 @@ import {
   BhavaChalitChartResponse,
   calculateBhavaChalitChart,
   calculateD1Chart,
+  calculateHousePrediction,
   calculateHouseSignificators,
   calculateInstantPrashna,
   calculateKpChart,
@@ -17,6 +18,8 @@ import {
   D1House,
   DirectRulingPlanetItem,
   HouseSignificator,
+  HousePredictionResponse,
+  HousePredictionRequest,
   HouseSignificatorsChartResponse,
   KpChartRequest,
   KpChartResponse,
@@ -286,6 +289,80 @@ function buildTodayPredictionPayload(
   return payload;
 }
 
+function buildSignificatorLookup(houses: HouseSignificator[]) {
+  const lookup = new Map<string, SignificatorPlanet>();
+
+  houses.forEach((house) => {
+    house.levels.forEach((level) => {
+      level.items.forEach((item) => {
+        lookup.set(item.short_name.toLowerCase(), item);
+        lookup.set(item.planet.toLowerCase(), item);
+        if (item.original_short_name) {
+          lookup.set(item.original_short_name.toLowerCase(), item);
+        }
+        if (item.original_planet) {
+          lookup.set(item.original_planet.toLowerCase(), item);
+        }
+      });
+    });
+  });
+
+  return lookup;
+}
+
+function findLordSignifications(
+  lookup: Map<string, SignificatorPlanet>,
+  lord: string
+) {
+  return lookup.get(lord.toLowerCase())?.significations ?? [];
+}
+
+function formatHousePredictionMarkdown(prediction: HousePredictionResponse) {
+  const sections = [
+    prediction.summary,
+    `### Main Prediction\n${prediction.prediction.main}`,
+    `### Sub Lord\n${prediction.prediction.sub_lord}`,
+    `### Star Lord\n${prediction.prediction.star_lord}`,
+    `### Sign Lord\n${prediction.prediction.sign_lord}`
+  ];
+
+  if (prediction.prediction.occupants) {
+    sections.push(`### Occupants\n${prediction.prediction.occupants}`);
+  }
+
+  if (prediction.opportunities.length) {
+    sections.push(
+      `### Opportunities\n${prediction.opportunities.map((item) => `- ${item}`).join("\n")}`
+    );
+  }
+
+  if (prediction.cautions.length) {
+    sections.push(
+      `### Cautions\n${prediction.cautions.map((item) => `- ${item}`).join("\n")}`
+    );
+  }
+
+  if (prediction.technical_reasoning.length) {
+    sections.push(
+      `### Reasoning\n${prediction.technical_reasoning.map((item) => `- ${item}`).join("\n")}`
+    );
+  }
+
+  if (prediction.used_reference_notes.length) {
+    sections.push(
+      `### Reference Notes\n${prediction.used_reference_notes.map((item) => `- ${item}`).join("\n")}`
+    );
+  }
+
+  if (prediction.limitations.length) {
+    sections.push(
+      `### Limitations\n${prediction.limitations.map((item) => `- ${item}`).join("\n")}`
+    );
+  }
+
+  return sections.filter(Boolean).join("\n\n");
+}
+
 function buildRulingPlanetsClipboardText(
   items: DirectRulingPlanetItem[],
   prediction: string
@@ -352,11 +429,21 @@ function significatorRows(house: HouseSignificator) {
 
 function HouseSignificatorModal({
   house,
-  onClose
+  isPredictionLoading,
+  onClose,
+  onHousePrediction,
+  prediction,
+  predictionError
 }: {
   house: HouseSignificator;
+  isPredictionLoading: boolean;
   onClose: () => void;
+  onHousePrediction: () => void;
+  prediction: HousePredictionResponse | null;
+  predictionError: string;
 }) {
+  const isPredictionDone = Boolean(prediction);
+
   return (
     <div
       className="fixed inset-0 z-50 grid place-items-center bg-[#18202b]/45 p-4"
@@ -409,6 +496,76 @@ function HouseSignificatorModal({
               ))}
             </tbody>
           </table>
+        </div>
+
+        <div className="mt-4 grid gap-3">
+          <button
+            className="inline-flex min-h-10 w-fit cursor-pointer items-center gap-2 rounded-md border border-[#214668] bg-[#214668] px-4 py-2 text-sm font-semibold text-white disabled:cursor-default disabled:opacity-70"
+            disabled={isPredictionLoading || isPredictionDone}
+            type="button"
+            onClick={onHousePrediction}
+          >
+            {isPredictionLoading ? (
+              <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
+            ) : (
+              <Sparkles aria-hidden="true" className="h-4 w-4" />
+            )}
+            House Prediction
+          </button>
+
+          {predictionError && (
+            <div className="rounded-md border border-[#f3b6b0] bg-[#fff4f2] px-3 py-2 text-sm text-[#b42318]">
+              {predictionError}
+            </div>
+          )}
+
+          {prediction && (
+            <div className="grid gap-2 rounded-md border border-[#d8e0e8] bg-[#f8fafc] p-3">
+              <h3 className="m-0 text-sm font-semibold text-[#18202b]">
+                {prediction.title}
+              </h3>
+              <ReactMarkdown
+                components={{
+                  h1: ({ children }) => (
+                    <h4 className="m-0 mt-3 text-base font-semibold text-[#18202b] first:mt-0">
+                      {children}
+                    </h4>
+                  ),
+                  h2: ({ children }) => (
+                    <h4 className="m-0 mt-3 text-base font-semibold text-[#18202b] first:mt-0">
+                      {children}
+                    </h4>
+                  ),
+                  h3: ({ children }) => (
+                    <h4 className="m-0 mt-3 text-sm font-semibold text-[#18202b] first:mt-0">
+                      {children}
+                    </h4>
+                  ),
+                  p: ({ children }) => (
+                    <p className="m-0 mb-2 last:mb-0">{children}</p>
+                  ),
+                  ul: ({ children }) => (
+                    <ul className="m-0 mb-2 list-disc pl-5 last:mb-0">
+                      {children}
+                    </ul>
+                  ),
+                  ol: ({ children }) => (
+                    <ol className="m-0 mb-2 list-decimal pl-5 last:mb-0">
+                      {children}
+                    </ol>
+                  ),
+                  li: ({ children }) => <li className="mb-1">{children}</li>,
+                  strong: ({ children }) => (
+                    <strong className="font-semibold text-[#18202b]">
+                      {children}
+                    </strong>
+                  )
+                }}
+              >
+                {formatHousePredictionMarkdown(prediction)}
+              </ReactMarkdown>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -685,6 +842,11 @@ export default function App() {
   const [todayPrediction, setTodayPrediction] = useState("");
   const [todayPredictionError, setTodayPredictionError] = useState("");
   const [isTodayPredictionLoading, setIsTodayPredictionLoading] = useState(false);
+  const [housePredictionByHouse, setHousePredictionByHouse] = useState<
+    Record<number, HousePredictionResponse>
+  >({});
+  const [housePredictionError, setHousePredictionError] = useState("");
+  const [isHousePredictionLoading, setIsHousePredictionLoading] = useState(false);
   const [status, setStatus] = useState("");
   const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
@@ -699,6 +861,9 @@ export default function App() {
   const houseSignificators = activeResult?.houseSignificators ?? null;
   const instantPrashnaDateTime =
     activeResult?.instantPrashnaDateTime ?? null;
+  const selectedHousePrediction = selectedSignificatorHouse
+    ? housePredictionByHouse[selectedSignificatorHouse.house_number] ?? null
+    : null;
 
   const selectedPlaceLabel = useMemo(() => {
     if (!selectedPlace) {
@@ -826,6 +991,53 @@ export default function App() {
     };
   }
 
+  function buildHousePredictionPayload(
+    house: HouseSignificator
+  ): HousePredictionRequest {
+    if (!chart || !bhavaChalitChart || !houseSignificators) {
+      throw new Error("Chart context is not available for house prediction.");
+    }
+
+    const bhavaHouse = bhavaChalitChart.houses.find(
+      (item) => item.house_number === house.house_number
+    );
+
+    if (!bhavaHouse) {
+      throw new Error(`House ${house.house_number} context is missing.`);
+    }
+
+    const significatorLookup = buildSignificatorLookup(houseSignificators.houses);
+
+    return {
+      house_number: house.house_number,
+      chart_context: {
+        birth_datetime: chart.birth_datetime,
+        location: chart.location,
+        settings: chart.settings,
+        selected_house: {
+          house_number: house.house_number,
+          house_significator: house,
+          occupants: bhavaHouse.planets.map((planet) => ({
+            name: planet.name,
+            short_name: planet.short_name,
+            rashi_sign: planet.rashi_sign,
+            degree: planet.degree,
+            bhava_house_number: planet.bhava_house_number,
+            significations: findLordSignifications(
+              significatorLookup,
+              planet.short_name
+            )
+          }))
+        }
+      },
+      options: {
+        include_technical_reasoning: true,
+        include_reference_notes: true,
+        language: "en"
+      }
+    };
+  }
+
   function resetTransitOverlay() {
     latestTransitRequestId.current += 1;
     setIsTransitEnabled(false);
@@ -840,12 +1052,19 @@ export default function App() {
     setIsTodayPredictionLoading(false);
   }
 
+  function resetHousePrediction() {
+    setHousePredictionByHouse({});
+    setHousePredictionError("");
+    setIsHousePredictionLoading(false);
+  }
+
   function handleChartModeChange(nextMode: ChartMode) {
     setChartMode(nextMode);
     setSelectedSignificatorHouse(null);
     setIsRulingPlanetsOpen(false);
     setStatus("");
     resetTodayPrediction();
+    resetHousePrediction();
     resetTransitOverlay();
   }
 
@@ -1034,6 +1253,32 @@ export default function App() {
     }
   }
 
+  async function handleHousePrediction() {
+    if (!selectedSignificatorHouse || selectedHousePrediction) {
+      return;
+    }
+
+    const houseNumber = selectedSignificatorHouse.house_number;
+    setIsHousePredictionLoading(true);
+    setHousePredictionError("");
+
+    try {
+      const response = await calculateHousePrediction(
+        buildHousePredictionPayload(selectedSignificatorHouse)
+      );
+      setHousePredictionByHouse((current) => ({
+        ...current,
+        [houseNumber]: response
+      }));
+    } catch (error) {
+      setHousePredictionError(
+        error instanceof Error ? error.message : "House prediction failed."
+      );
+    } finally {
+      setIsHousePredictionLoading(false);
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setStatus(
@@ -1043,6 +1288,7 @@ export default function App() {
     );
     setIsCalculating(true);
     resetTodayPrediction();
+    resetHousePrediction();
     resetTransitOverlay();
 
     try {
@@ -1059,6 +1305,7 @@ export default function App() {
           instantPrashnaDateTime: instantPrashnaResponse.calculated_datetime
         });
         setSelectedSignificatorHouse(null);
+        resetHousePrediction();
         setIsRulingPlanetsOpen(false);
         setStatus("Instant Prashna calculated.");
         return;
@@ -1085,6 +1332,7 @@ export default function App() {
         instantPrashnaDateTime: null
       });
       setSelectedSignificatorHouse(null);
+      resetHousePrediction();
       setIsRulingPlanetsOpen(false);
       setStatus("Chart calculated.");
     } catch (error) {
@@ -1097,6 +1345,7 @@ export default function App() {
       setIsRulingPlanetsOpen(false);
       setTransitChart(null);
       resetTodayPrediction();
+      resetHousePrediction();
       setStatus(error instanceof Error ? error.message : "Chart calculation failed.");
     } finally {
       setIsCalculating(false);
@@ -1418,6 +1667,7 @@ export default function App() {
                         (item) => item.house_number === house.house_number
                       );
                       if (selectedHouse) {
+                        setHousePredictionError("");
                         setSelectedSignificatorHouse(selectedHouse);
                       }
                     }}
@@ -1436,6 +1686,7 @@ export default function App() {
                   onNameClick={(_, index) => {
                     const house = houseSignificators?.houses[index];
                     if (house) {
+                      setHousePredictionError("");
                       setSelectedSignificatorHouse(house);
                     }
                   }}
@@ -1453,7 +1704,14 @@ export default function App() {
       {selectedSignificatorHouse && (
         <HouseSignificatorModal
           house={selectedSignificatorHouse}
-          onClose={() => setSelectedSignificatorHouse(null)}
+          isPredictionLoading={isHousePredictionLoading}
+          onClose={() => {
+            setSelectedSignificatorHouse(null);
+            setHousePredictionError("");
+          }}
+          onHousePrediction={handleHousePrediction}
+          prediction={selectedHousePrediction}
+          predictionError={housePredictionError}
         />
       )}
       {isRulingPlanetsOpen && chart?.direct_ruling_planets.items.length && (

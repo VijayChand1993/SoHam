@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 KP_CHART_REQUEST_EXAMPLE = {
@@ -57,6 +57,66 @@ TODAY_PREDICTION_REQUEST_EXAMPLE = {
         "planet": "Ra",
         "house": 10,
         "rashi": "Capricorn",
+    },
+}
+
+HOUSE_PREDICTION_REQUEST_EXAMPLE = {
+    "house_number": 4,
+    "chart_context": {
+        "birth_datetime": {
+            "year": 1990,
+            "month": 1,
+            "day": 1,
+            "hour": 10,
+            "minute": 30,
+            "second": 0,
+        },
+        "location": {
+            "name": "Delhi, India",
+            "latitude": 28.6139,
+            "longitude": 77.209,
+            "timezone": 5.5,
+            "elevation": 0,
+        },
+        "settings": {
+            "ayanamsa_mode": "KP",
+            "house_cusp_method": 3,
+            "use_true_nodes": False,
+            "include_western_planets": False,
+        },
+        "selected_house": {
+            "house_number": 4,
+            "house_significator": {
+                "house_number": 4,
+                "source_sub_lord": "Mercury",
+                "source_sub_lord_short_name": "Me",
+                "levels": [
+                    {
+                        "level": 1,
+                        "items": [
+                            {
+                                "role": "SUB_LORD",
+                                "planet": "Mercury",
+                                "short_name": "Me",
+                                "occupied_house": 2,
+                                "rashi_lord_houses": [7, 9],
+                                "significations": [2, 7, 9],
+                                "original_planet": None,
+                                "original_short_name": None,
+                                "is_duplicate_replacement": False,
+                                "node_rashi_lord": None,
+                            }
+                        ],
+                    }
+                ],
+            },
+            "occupants": [],
+        },
+    },
+    "options": {
+        "include_technical_reasoning": True,
+        "include_reference_notes": True,
+        "language": "en",
     },
 }
 
@@ -161,6 +221,144 @@ class TodayPredictionRequest(BaseModel):
 
 class TodayPredictionResponse(BaseModel):
     prediction: str
+
+
+class HousePredictionOccupantRequest(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    name: str
+    short_name: str | None = None
+    rashi_sign: str | None = None
+    degree: str | None = None
+    bhava_house_number: int | None = Field(None, ge=1, le=12)
+    significations: list[int] = Field(default_factory=list)
+
+    @field_validator("significations")
+    @classmethod
+    def validate_significations(cls, value: list[int]) -> list[int]:
+        invalid = [house for house in value if house < 1 or house > 12]
+        if invalid:
+            raise ValueError("significations must contain house numbers from 1 to 12")
+        return value
+
+
+class RelatedSignificatorPlanetRequest(BaseModel):
+    planet: str
+    short_name: str
+    occupied_house: int | None = Field(None, ge=1, le=12)
+    rashi_lord_houses: list[int] = Field(default_factory=list)
+    significations: list[int] = Field(default_factory=list)
+
+    @field_validator("rashi_lord_houses", "significations")
+    @classmethod
+    def validate_house_numbers(cls, value: list[int]) -> list[int]:
+        invalid = [house for house in value if house < 1 or house > 12]
+        if invalid:
+            raise ValueError("house lists must contain house numbers from 1 to 12")
+        return value
+
+
+class SignificatorPlanetRequest(BaseModel):
+    role: str
+    planet: str
+    short_name: str
+    occupied_house: int | None = Field(None, ge=1, le=12)
+    rashi_lord_houses: list[int] = Field(default_factory=list)
+    significations: list[int] = Field(default_factory=list)
+    original_planet: str | None = None
+    original_short_name: str | None = None
+    is_duplicate_replacement: bool = False
+    node_rashi_lord: RelatedSignificatorPlanetRequest | None = None
+
+    @field_validator("rashi_lord_houses", "significations")
+    @classmethod
+    def validate_house_numbers(cls, value: list[int]) -> list[int]:
+        invalid = [house for house in value if house < 1 or house > 12]
+        if invalid:
+            raise ValueError("house lists must contain house numbers from 1 to 12")
+        return value
+
+
+class HouseSignificatorLevelRequest(BaseModel):
+    level: int = Field(..., ge=1)
+    items: list[SignificatorPlanetRequest]
+
+
+class HouseSignificatorPredictionContext(BaseModel):
+    house_number: int = Field(..., ge=1, le=12)
+    source_sub_lord: str
+    source_sub_lord_short_name: str
+    levels: list[HouseSignificatorLevelRequest]
+
+
+class SelectedHousePredictionContext(BaseModel):
+    house_number: int = Field(..., ge=1, le=12)
+    house_significator: HouseSignificatorPredictionContext | None = None
+    occupants: list[HousePredictionOccupantRequest] = Field(default_factory=list)
+
+
+class HousePredictionChartContext(BaseModel):
+    birth_datetime: BirthDateTimeRequest | None = None
+    location: LocationRequest | None = None
+    settings: CalculationSettingsRequest = Field(
+        default_factory=CalculationSettingsRequest
+    )
+    selected_house: SelectedHousePredictionContext
+
+
+class HousePredictionOptions(BaseModel):
+    include_technical_reasoning: bool = True
+    include_reference_notes: bool = True
+    language: str = "en"
+
+
+class HousePredictionRequest(BaseModel):
+    model_config = ConfigDict(
+        json_schema_extra={"example": HOUSE_PREDICTION_REQUEST_EXAMPLE}
+    )
+
+    house_number: int = Field(..., ge=1, le=12)
+    chart_context: HousePredictionChartContext
+    options: HousePredictionOptions = Field(default_factory=HousePredictionOptions)
+
+    @model_validator(mode="after")
+    def validate_selected_house_matches(self) -> "HousePredictionRequest":
+        selected_house_number = self.chart_context.selected_house.house_number
+        if selected_house_number != self.house_number:
+            raise ValueError("selected_house.house_number must match house_number")
+        house_significator = self.chart_context.selected_house.house_significator
+        if house_significator and house_significator.house_number != self.house_number:
+            raise ValueError(
+                "selected_house.house_significator.house_number must match house_number"
+            )
+        return self
+
+
+class HousePredictionSectionsResponse(BaseModel):
+    main: str
+    sign_lord: str
+    star_lord: str
+    sub_lord: str
+    occupants: str = ""
+
+
+class HousePredictionMetadataResponse(BaseModel):
+    prediction_type: Literal["house_natal"] = "house_natal"
+    model: str
+    reference_notes_available: bool
+
+
+class HousePredictionResponse(BaseModel):
+    house_number: int
+    title: str
+    summary: str
+    prediction: HousePredictionSectionsResponse
+    opportunities: list[str] = Field(default_factory=list)
+    cautions: list[str] = Field(default_factory=list)
+    technical_reasoning: list[str] = Field(default_factory=list)
+    used_reference_notes: list[str] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+    metadata: HousePredictionMetadataResponse
 
 
 class KpLordResponse(BaseModel):

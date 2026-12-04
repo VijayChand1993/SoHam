@@ -188,6 +188,68 @@ def today_prediction_payload() -> dict[str, Any]:
     }
 
 
+def house_prediction_payload() -> dict[str, Any]:
+    return {
+        "house_number": 4,
+        "chart_context": {
+            "birth_datetime": {
+                "year": 1990,
+                "month": 1,
+                "day": 1,
+                "hour": 10,
+                "minute": 30,
+                "second": 0,
+            },
+            "location": {
+                "name": "Delhi, India",
+                "latitude": 28.6139,
+                "longitude": 77.209,
+                "timezone": 5.5,
+                "elevation": 0,
+            },
+            "settings": {
+                "ayanamsa_mode": "KP",
+                "house_cusp_method": 3,
+                "use_true_nodes": False,
+                "include_western_planets": False,
+            },
+            "selected_house": {
+                "house_number": 4,
+                "house_significator": {
+                    "house_number": 4,
+                    "source_sub_lord": "Mercury",
+                    "source_sub_lord_short_name": "Me",
+                    "levels": [
+                        {
+                            "level": 1,
+                            "items": [
+                                {
+                                    "role": "SUB_LORD",
+                                    "planet": "Mercury",
+                                    "short_name": "Me",
+                                    "occupied_house": 2,
+                                    "rashi_lord_houses": [7, 9],
+                                    "significations": [2, 7, 9],
+                                    "original_planet": None,
+                                    "original_short_name": None,
+                                    "is_duplicate_replacement": False,
+                                    "node_rashi_lord": None,
+                                }
+                            ],
+                        }
+                    ],
+                },
+                "occupants": [],
+            },
+        },
+        "options": {
+            "include_technical_reasoning": True,
+            "include_reference_notes": True,
+            "language": "en",
+        },
+    }
+
+
 def test_today_prediction_shape(client: TestClient, monkeypatch: Any) -> None:
     from app.models import TodayPredictionResponse
 
@@ -200,6 +262,85 @@ def test_today_prediction_shape(client: TestClient, monkeypatch: Any) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"prediction": "Mocked AI response"}
+
+
+def test_house_prediction_shape(client: TestClient, monkeypatch: Any) -> None:
+    from app.models import (
+        HousePredictionMetadataResponse,
+        HousePredictionResponse,
+        HousePredictionSectionsResponse,
+    )
+
+    def mock_prediction(_: Any) -> HousePredictionResponse:
+        return HousePredictionResponse(
+            house_number=4,
+            title="4th House: Home and Property",
+            summary="Mocked summary",
+            prediction=HousePredictionSectionsResponse(
+                main="Mocked main",
+                sign_lord="Mocked sign lord",
+                star_lord="Mocked star lord",
+                sub_lord="Mocked sub lord",
+                occupants="Mocked occupants",
+            ),
+            opportunities=["Mocked opportunity"],
+            cautions=["Mocked caution"],
+            technical_reasoning=["Mocked reasoning"],
+            used_reference_notes=["Mocked note"],
+            limitations=["Mocked limitation"],
+            metadata=HousePredictionMetadataResponse(
+                model="mock-model",
+                reference_notes_available=True,
+            ),
+        )
+
+    monkeypatch.setattr("app.main.calculate_house_prediction_response", mock_prediction)
+
+    response = client.post("/api/ai/house-prediction", json=house_prediction_payload())
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "house_number": 4,
+        "title": "4th House: Home and Property",
+        "summary": "Mocked summary",
+        "prediction": {
+            "main": "Mocked main",
+            "sign_lord": "Mocked sign lord",
+            "star_lord": "Mocked star lord",
+            "sub_lord": "Mocked sub lord",
+            "occupants": "Mocked occupants",
+        },
+        "opportunities": ["Mocked opportunity"],
+        "cautions": ["Mocked caution"],
+        "technical_reasoning": ["Mocked reasoning"],
+        "used_reference_notes": ["Mocked note"],
+        "limitations": ["Mocked limitation"],
+        "metadata": {
+            "prediction_type": "house_natal",
+            "model": "mock-model",
+            "reference_notes_available": True,
+        },
+    }
+
+
+def test_house_prediction_rejects_house_mismatch(client: TestClient) -> None:
+    payload = house_prediction_payload()
+    payload["chart_context"]["selected_house"]["house_number"] = 5
+
+    response = client.post("/api/ai/house-prediction", json=payload)
+
+    assert response.status_code == 422
+
+
+def test_house_prediction_rejects_invalid_signification(client: TestClient) -> None:
+    payload = house_prediction_payload()
+    payload["chart_context"]["selected_house"]["house_significator"]["levels"][0][
+        "items"
+    ][0]["significations"] = [2, 13]
+
+    response = client.post("/api/ai/house-prediction", json=payload)
+
+    assert response.status_code == 422
 
 
 def test_today_prediction_rejects_invalid_rashi(client: TestClient) -> None:

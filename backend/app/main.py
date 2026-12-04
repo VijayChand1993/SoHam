@@ -5,6 +5,8 @@ from app.models import (
     BhavaChalitChartResponse,
     D1ChartResponse,
     HealthResponse,
+    HousePredictionRequest,
+    HousePredictionResponse,
     HouseSignificatorsChartResponse,
     InstantPrashnaRequest,
     InstantPrashnaResponse,
@@ -15,7 +17,10 @@ from app.models import (
     TodayPredictionRequest,
     TodayPredictionResponse,
 )
-from app.services.ai_predictions import calculate_today_prediction_response
+from app.services.ai_predictions import (
+    calculate_house_prediction_response,
+    calculate_today_prediction_response,
+)
 from app.services.kp_calculator import (
     calculate_bhava_chalit_chart_response,
     calculate_chart_response,
@@ -142,6 +147,16 @@ def instant_prashna(request: InstantPrashnaRequest) -> InstantPrashnaResponse:
 def today_prediction(request: TodayPredictionRequest) -> TodayPredictionResponse:
     try:
         return calculate_today_prediction_response(request)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/api/ai/house-prediction", response_model=HousePredictionResponse)
+def house_prediction(request: HousePredictionRequest) -> HousePredictionResponse:
+    try:
+        return calculate_house_prediction_response(request)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:

@@ -267,6 +267,59 @@ export type TodayPredictionResponse = {
   prediction: string;
 };
 
+export type HousePredictionOccupantRequest = {
+  name: string;
+  short_name?: string | null;
+  rashi_sign?: string;
+  degree?: string;
+  bhava_house_number?: number;
+  significations?: number[];
+};
+
+export type SelectedHousePredictionContext = {
+  house_number: number;
+  house_significator?: HouseSignificator | null;
+  occupants?: HousePredictionOccupantRequest[];
+};
+
+export type HousePredictionRequest = {
+  house_number: number;
+  chart_context: {
+    birth_datetime?: BirthDateTimeRequest | null;
+    location?: LocationRequest | null;
+    settings?: KpChartRequest["settings"];
+    selected_house: SelectedHousePredictionContext;
+  };
+  options?: {
+    include_technical_reasoning?: boolean;
+    include_reference_notes?: boolean;
+    language?: string;
+  };
+};
+
+export type HousePredictionResponse = {
+  house_number: number;
+  title: string;
+  summary: string;
+  prediction: {
+    main: string;
+    sign_lord: string;
+    star_lord: string;
+    sub_lord: string;
+    occupants: string;
+  };
+  opportunities: string[];
+  cautions: string[];
+  technical_reasoning: string[];
+  used_reference_notes: string[];
+  limitations: string[];
+  metadata: {
+    prediction_type: "house_natal";
+    model: string;
+    reference_notes_available: boolean;
+  };
+};
+
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
@@ -361,6 +414,15 @@ export function calculateTodayPrediction(
   payload: TodayPredictionRequest
 ): Promise<TodayPredictionResponse> {
   return requestJson<TodayPredictionResponse>("/api/ai/today-prediction", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function calculateHousePrediction(
+  payload: HousePredictionRequest
+): Promise<HousePredictionResponse> {
+  return requestJson<HousePredictionResponse>("/api/ai/house-prediction", {
     method: "POST",
     body: JSON.stringify(payload)
   });
