@@ -29,6 +29,9 @@ import {
   TodayPredictionRequest
 } from "./api/kpClient";
 import { NorthIndianChart } from "./components/NorthIndianChart";
+import ChartExplorerPage from "./ChartExplorerPage";
+import CreateChartPage from "./CreateChartPage";
+import HomePage from "./HomePage";
 
 const defaultDate = "1993-04-02";
 const defaultTime = "01:15:00";
@@ -657,7 +660,7 @@ function ResultsTable({
   );
 }
 
-export default function App() {
+function KpCalculatorApp() {
   const [chartMode, setChartMode] = useState<ChartMode>("birth_chart");
   const [birthChartResult, setBirthChartResult] = useState<ChartResult | null>(
     null
@@ -1469,4 +1472,20 @@ export default function App() {
       </div>
     </main>
   );
+}
+
+export default function App() {
+  if (window.location.pathname === "/chart-explorer") {
+    return <ChartExplorerPage />;
+  }
+
+  if (window.location.pathname === "/create-chart") {
+    return <CreateChartPage />;
+  }
+
+  if (window.location.pathname === "/home") {
+    return <HomePage />;
+  }
+
+  return <KpCalculatorApp />;
 }
