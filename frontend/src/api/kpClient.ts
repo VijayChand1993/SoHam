@@ -370,7 +370,13 @@ export function calculateKpChart(payload: KpChartRequest): Promise<KpChartRespon
 export function calculateD1Chart(payload: KpChartRequest): Promise<D1ChartResponse> {
   return requestJson<D1ChartResponse>("/api/chart/d-1", {
     method: "POST",
-    body: JSON.stringify(payload)
+    body: JSON.stringify({
+      ...payload,
+      settings: {
+        ...payload.settings,
+        ayanamsa_mode: "LAHIRI"
+      }
+    })
   });
 }
 
@@ -379,7 +385,13 @@ export function calculateTransitChart(
 ): Promise<D1ChartResponse> {
   return requestJson<D1ChartResponse>("/api/chart/transit", {
     method: "POST",
-    body: JSON.stringify(payload)
+    body: JSON.stringify({
+      ...payload,
+      settings: {
+        ...payload.settings,
+        ayanamsa_mode: "LAHIRI"
+      }
+    })
   });
 }
 

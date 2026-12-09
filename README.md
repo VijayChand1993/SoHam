@@ -107,3 +107,21 @@ Open:
 ```text
 http://localhost:5173
 ```
+
+## Transit Script
+
+```bash
+backend/.venv/bin/python backend/app/util/scripts/generate_transit_events.py \
+  --start-date 2026-01-01 \
+  --end-date 2027-12-31 \
+  --planets Jupiter \
+  --ayanamsa LAHIRI \
+  --output data/jupiter_lahiri.csv
+
+  backend/.venv/bin/python backend/app/util/scripts/generate_transit_events.py \
+  --start-date 1950-01-01 \
+  --end-date 2200-12-31 \
+  --planets all \
+  --ayanamsa LAHIRI \
+  --output data/all_lahiri.csv
+```
