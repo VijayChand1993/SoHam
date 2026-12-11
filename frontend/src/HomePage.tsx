@@ -31,13 +31,14 @@ const actionCards: ActionCard[] = [
     description: "Create your natal chart (Vedic + KP)",
     icon: UserRound,
     tone: "violet",
-    href: "/create-chart"
+    href: "/create-chart#birth-chart"
   },
   {
     title: "Instant Prashna",
     description: "Ask a question and get a KP chart",
     icon: CircleHelp,
-    tone: "saffron"
+    tone: "saffron",
+    href: "/create-chart#ip"
   },
   {
     title: "Chart Explorer",
@@ -274,7 +275,7 @@ export default function HomePage() {
       subtitle="Your complete Vedic & KP astrology companion"
       title="Namaste 🙏"
     >
-      <div className="flex min-h-screen flex-col bg-[#fbf8f8]">
+      <div className="flex min-h-0 flex-col bg-[#fbf8f8]">
         <div className="flex-1 px-5 pb-6 lg:px-8 lg:pb-8">
           <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
             {actionCards.map((card) => (

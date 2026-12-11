@@ -8,11 +8,16 @@ import {
   MapPin,
   NotebookTabs
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { PlaceSearchResult, reversePlace, searchPlaces } from "./api/kpClient";
 import { AppLayout } from "./layouts/AppLayout";
 
 type Panel = "birth" | "prashna";
+
+function panelFromHash(hash: string): Panel {
+  return hash === "#ip" ? "prashna" : "birth";
+}
 
 function FieldShell({
   children,
@@ -29,13 +34,237 @@ function FieldShell({
   );
 }
 
-function LocationMeta() {
+const defaultBirthPlace: PlaceSearchResult = {
+  display_name: "Pithoragarh, Uttarakhand, India",
+  city: "Pithoragarh",
+  state: "Uttarakhand",
+  country: "India",
+  latitude: 29.5835,
+  longitude: 80.2095,
+  timezone: 5.5,
+  elevation: 0,
+  source: "default"
+};
+
+function formatTimezone(timezone: number) {
+  const sign = timezone >= 0 ? "+" : "-";
+  const absoluteTimezone = Math.abs(timezone);
+  const hours = Math.floor(absoluteTimezone);
+  const minutes = Math.round((absoluteTimezone - hours) * 60);
+
+  return `UTC${sign}${hours}${minutes ? `:${String(minutes).padStart(2, "0")}` : ""}`;
+}
+
+function formatCoordinate(value: number, positive: string, negative: string) {
+  return `${Math.abs(value).toFixed(4)}° ${value >= 0 ? positive : negative}`;
+}
+
+function LocationMeta({ place }: { place: PlaceSearchResult }) {
   return (
     <div className="mt-4 grid gap-2 px-3 text-[15px] font-bold text-[#5b21b6] sm:grid-cols-3 sm:text-[17px]">
-      <div>Lat: 12.9716° N</div>
-      <div>Lon: 77.5946° E</div>
-      <div>TZ: IST (UTC+5:30)</div>
+      <div>Lat: {formatCoordinate(place.latitude, "N", "S")}</div>
+      <div>Lon: {formatCoordinate(place.longitude, "E", "W")}</div>
+      <div>TZ: {formatTimezone(place.timezone)}</div>
     </div>
+  );
+}
+
+function PlacePicker({
+  defaultPlace,
+  label
+}: {
+  defaultPlace: PlaceSearchResult;
+  label: string;
+}) {
+  const [placeQuery, setPlaceQuery] = useState(defaultPlace.display_name);
+  const [selectedPlace, setSelectedPlace] = useState(defaultPlace);
+  const [placeResults, setPlaceResults] = useState<PlaceSearchResult[]>([]);
+  const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
+  const [isDetectingLocation, setIsDetectingLocation] = useState(false);
+  const [placeSearchError, setPlaceSearchError] = useState("");
+  const [locationError, setLocationError] = useState("");
+  const [showPlaceSuggestions, setShowPlaceSuggestions] = useState(false);
+
+  useEffect(() => {
+    const query = placeQuery.trim();
+
+    if (query.length < 3 || query === selectedPlace.display_name) {
+      setPlaceResults([]);
+      setIsSearchingPlaces(false);
+      setPlaceSearchError("");
+      return;
+    }
+
+    let isCurrent = true;
+    setIsSearchingPlaces(true);
+    setPlaceSearchError("");
+
+    const timeoutId = window.setTimeout(() => {
+      searchPlaces(query, 8)
+        .then((response) => {
+          if (!isCurrent) {
+            return;
+          }
+
+          setPlaceResults(response.results);
+          setShowPlaceSuggestions(true);
+        })
+        .catch((error: unknown) => {
+          if (!isCurrent) {
+            return;
+          }
+
+          setPlaceResults([]);
+          setPlaceSearchError(error instanceof Error ? error.message : "Unable to search places.");
+        })
+        .finally(() => {
+          if (isCurrent) {
+            setIsSearchingPlaces(false);
+          }
+        });
+    }, 250);
+
+    return () => {
+      isCurrent = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [placeQuery, selectedPlace.display_name]);
+
+  const selectPlace = (place: PlaceSearchResult) => {
+    setSelectedPlace(place);
+    setPlaceQuery(place.display_name);
+    setPlaceResults([]);
+    setPlaceSearchError("");
+    setLocationError("");
+    setShowPlaceSuggestions(false);
+  };
+
+  const useCurrentLocation = () => {
+    setLocationError("");
+    setPlaceSearchError("");
+
+    if (!navigator.geolocation) {
+      setLocationError("Current location is not supported in this browser.");
+      return;
+    }
+
+    setIsDetectingLocation(true);
+    setShowPlaceSuggestions(false);
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+
+        reversePlace(latitude, longitude)
+          .then((response) => {
+            if (response.result) {
+              selectPlace(response.result);
+              return;
+            }
+
+            setLocationError("No nearby place was found for your current coordinates.");
+          })
+          .catch((error: unknown) => {
+            setLocationError(error instanceof Error ? error.message : "Unable to find nearest place.");
+          })
+          .finally(() => {
+            setIsDetectingLocation(false);
+          });
+      },
+      (error) => {
+        setIsDetectingLocation(false);
+        setLocationError(error.message || "Unable to access current location.");
+      },
+      {
+        enableHighAccuracy: true,
+        maximumAge: 300000,
+        timeout: 10000
+      }
+    );
+  };
+
+  return (
+    <label className="relative block">
+      <span className="mb-2 block text-[17px] font-semibold text-[#130d31]">
+        {label}
+      </span>
+      <div className="flex min-h-14 items-center gap-4 rounded-xl border border-[#d9d5e1] bg-white px-4 shadow-[0_2px_8px_rgba(53,40,75,0.04)] focus-within:border-[#6a39ba]">
+        <MapPin aria-hidden="true" className="h-6 w-6 shrink-0 text-[#140947]" />
+        <input
+          autoComplete="off"
+          className="min-w-0 flex-1 bg-transparent text-[19px] font-medium text-[#171035] outline-none"
+          value={placeQuery}
+          type="text"
+          onBlur={() => {
+            window.setTimeout(() => setShowPlaceSuggestions(false), 120);
+          }}
+          onChange={(event) => {
+            setPlaceQuery(event.target.value);
+            setShowPlaceSuggestions(true);
+          }}
+          onFocus={() => {
+            if (placeResults.length > 0) {
+              setShowPlaceSuggestions(true);
+            }
+          }}
+        />
+        <button
+          aria-label={isDetectingLocation ? "Detecting current location" : "Use current location"}
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#5a18c8] hover:bg-[#f0e8ff] disabled:cursor-wait disabled:opacity-60"
+          disabled={isDetectingLocation}
+          type="button"
+          onClick={useCurrentLocation}
+        >
+          <LocateFixed
+            aria-hidden="true"
+            className={`h-6 w-6 stroke-[2.5] ${isDetectingLocation ? "animate-pulse" : ""}`}
+          />
+        </button>
+      </div>
+      {showPlaceSuggestions && (placeQuery.trim().length >= 3 || isSearchingPlaces) ? (
+        <div className="absolute z-20 mt-2 max-h-72 w-full overflow-y-auto rounded-xl border border-[#ded8e7] bg-white py-2 shadow-[0_14px_30px_rgba(42,30,68,0.16)]">
+          {isSearchingPlaces ? (
+            <div className="px-4 py-3 text-[15px] font-semibold text-[#5a4b75]">
+              Searching places...
+            </div>
+          ) : placeSearchError ? (
+            <div className="px-4 py-3 text-[15px] font-semibold text-[#b83a2b]">
+              {placeSearchError}
+            </div>
+          ) : placeResults.length > 0 ? (
+            placeResults.map((place) => (
+              <button
+                className="block w-full px-4 py-3 text-left hover:bg-[#f4effa]"
+                key={`${place.display_name}-${place.latitude}-${place.longitude}`}
+                type="button"
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  selectPlace(place);
+                }}
+              >
+                <div className="text-[16px] font-extrabold text-[#130d31]">
+                  {place.display_name}
+                </div>
+                <div className="mt-1 text-[13px] font-semibold text-[#5a4b75]">
+                  Lat {formatCoordinate(place.latitude, "N", "S")} • Lon{" "}
+                  {formatCoordinate(place.longitude, "E", "W")} • {formatTimezone(place.timezone)}
+                </div>
+              </button>
+            ))
+          ) : (
+            <div className="px-4 py-3 text-[15px] font-semibold text-[#5a4b75]">
+              No matching places found.
+            </div>
+          )}
+        </div>
+      ) : null}
+      {locationError ? (
+        <div className="mt-3 px-3 text-[14px] font-semibold text-[#b83a2b]">
+          {locationError}
+        </div>
+      ) : null}
+      <LocationMeta place={selectedPlace} />
+    </label>
   );
 }
 
@@ -93,7 +322,7 @@ function BirthChartPanel() {
               <FieldShell icon={CalendarDays}>
                 <input
                   className="w-full bg-transparent text-[19px] font-medium text-[#171035] outline-none"
-                  defaultValue="1993-01-10"
+                  defaultValue="1993-04-02"
                   type="date"
                 />
               </FieldShell>
@@ -106,33 +335,13 @@ function BirthChartPanel() {
               <FieldShell icon={Clock3}>
                 <input
                   className="w-full bg-transparent text-[19px] font-medium text-[#171035] outline-none"
-                  defaultValue="10:20"
+                  defaultValue="01:15"
                   type="time"
                 />
               </FieldShell>
             </label>
 
-            <label className="block">
-              <span className="mb-2 block text-[17px] font-semibold text-[#130d31]">
-                Birth Place
-              </span>
-              <div className="flex min-h-14 items-center gap-4 rounded-xl border border-[#d9d5e1] bg-white px-4 shadow-[0_2px_8px_rgba(53,40,75,0.04)] focus-within:border-[#6a39ba]">
-                <MapPin aria-hidden="true" className="h-6 w-6 shrink-0 text-[#140947]" />
-                <input
-                  className="min-w-0 flex-1 bg-transparent text-[19px] font-medium text-[#171035] outline-none"
-                  defaultValue="Bengaluru, Karnataka, India"
-                  type="text"
-                />
-                <button
-                  aria-label="Use current location"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#5a18c8] hover:bg-[#f0e8ff]"
-                  type="button"
-                >
-                  <LocateFixed aria-hidden="true" className="h-6 w-6 stroke-[2.5]" />
-                </button>
-              </div>
-              <LocationMeta />
-            </label>
+            <PlacePicker defaultPlace={defaultBirthPlace} label="Birth Place" />
           </div>
 
           <button
@@ -179,27 +388,9 @@ function PrashnaPanel() {
             </div>
           </label>
 
-          <label className="mt-5 block">
-            <span className="mb-2 block text-[17px] font-semibold text-[#130d31]">
-              Place
-            </span>
-            <div className="flex min-h-14 items-center gap-4 rounded-xl border border-[#d9d5e1] bg-white px-4 shadow-[0_2px_8px_rgba(53,40,75,0.04)] focus-within:border-[#6a39ba]">
-              <MapPin aria-hidden="true" className="h-6 w-6 shrink-0 text-[#140947]" />
-              <input
-                className="min-w-0 flex-1 bg-transparent text-[19px] font-medium text-[#171035] outline-none"
-                defaultValue="Bengaluru, Karnataka, India"
-                type="text"
-              />
-              <button
-                aria-label="Use current location"
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#5a18c8] hover:bg-[#f0e8ff]"
-                type="button"
-              >
-                <LocateFixed aria-hidden="true" className="h-6 w-6 stroke-[2.5]" />
-              </button>
-            </div>
-            <LocationMeta />
-          </label>
+          <div className="mt-5">
+            <PlacePicker defaultPlace={defaultBirthPlace} label="Place" />
+          </div>
 
           <button
             className="mt-7 flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-[linear-gradient(135deg,#8a52d4_0%,#351190_100%)] px-6 text-[22px] font-extrabold text-white shadow-[0_5px_11px_rgba(61,22,139,0.28)]"
@@ -214,7 +405,25 @@ function PrashnaPanel() {
 }
 
 export default function CreateChartPage() {
-  const [openPanel, setOpenPanel] = useState<Panel>("birth");
+  const [openPanel, setOpenPanel] = useState<Panel>(() => panelFromHash(window.location.hash));
+
+  useEffect(() => {
+    const syncPanelWithHash = () => {
+      setOpenPanel(panelFromHash(window.location.hash));
+    };
+
+    syncPanelWithHash();
+    window.addEventListener("hashchange", syncPanelWithHash);
+
+    return () => {
+      window.removeEventListener("hashchange", syncPanelWithHash);
+    };
+  }, []);
+
+  const handlePanelChange = (panel: Panel) => {
+    setOpenPanel(panel);
+    window.history.replaceState(null, "", panel === "birth" ? "#birth-chart" : "#ip");
+  };
   const pageContent = (
     <div className="mx-auto max-w-[760px]">
       <header className="mb-7 flex items-center gap-4 md:hidden">
@@ -233,7 +442,7 @@ export default function CreateChartPage() {
         </h1>
       </header>
 
-      <ChartModeTabs openPanel={openPanel} setOpenPanel={setOpenPanel} />
+      <ChartModeTabs openPanel={openPanel} setOpenPanel={handlePanelChange} />
 
       {openPanel === "birth" ? <BirthChartPanel /> : <PrashnaPanel />}
     </div>

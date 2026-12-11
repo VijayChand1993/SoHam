@@ -9,7 +9,7 @@ import {
   Share2,
   Target
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { NorthIndianDiamondChart } from "./components/NorthIndianDiamondChart";
 import { TransitHouseTimeline } from "./components/TransitHouseTimeline";
@@ -23,6 +23,23 @@ const tabs = [
   "Dasha",
   "Transits"
 ];
+
+const tabHashByName: Record<string, string> = {
+  Overview: "#overview",
+  "Vedic Details": "#vedic",
+  "KP Details": "#kp",
+  Predictions: "#predictions",
+  Dasha: "#dasha",
+  Transits: "#transit"
+};
+
+const tabByHash: Record<string, string> = Object.fromEntries(
+  Object.entries(tabHashByName).map(([tab, hash]) => [hash, tab])
+);
+
+function tabFromHash(hash: string) {
+  return tabByHash[hash] ?? "Overview";
+}
 
 const houses = [
   { house: 1, planets: ["Asc", "Mo"] },
@@ -48,48 +65,6 @@ const bhavaRows = [
   ["6", "8° 03'", "Virgo", "U. Phalg.", "Sun", "Mercury"]
 ];
 
-function ChartExplorerTopBar() {
-  return (
-    <div className="mb-7 flex items-center gap-4">
-      <button
-        aria-label="Back to home"
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[#120843] hover:bg-[#f0eaf5]"
-        type="button"
-        onClick={() => {
-          window.location.href = "/home";
-        }}
-      >
-        <ArrowLeft aria-hidden="true" className="h-8 w-8 stroke-[2.4]" />
-      </button>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-        <h1 className="text-[clamp(28px,4vw,38px)] font-extrabold tracking-[-0.02em]">
-          Chart Explorer
-        </h1>
-        <ChevronDown aria-hidden="true" className="h-5 w-5 text-[#5d4880]" />
-        <span className="text-[18px] font-semibold text-[#241a47]">My Birth Chart</span>
-        <span className="rounded-xl bg-[#ede7f6] px-4 py-2 text-[16px] font-bold text-[#1d1247]">
-          [Natal]
-        </span>
-      </div>
-      <div className="hidden items-center gap-5 lg:flex">
-        <button
-          className="flex h-13 items-center gap-3 rounded-2xl bg-[#eee8ff] px-5 text-[18px] font-extrabold text-[#1d0c64]"
-          type="button"
-        >
-          <Bookmark aria-hidden="true" className="h-6 w-6" />
-          Saved
-        </button>
-        <button aria-label="Share" className="text-[#130842]" type="button">
-          <Share2 aria-hidden="true" className="h-7 w-7 stroke-[2.5]" />
-        </button>
-        <button aria-label="More" className="text-[#130842]" type="button">
-          <MoreHorizontal aria-hidden="true" className="h-8 w-8 stroke-[2.5]" />
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function TabBar({ activeTab, onTabChange }: { activeTab: string; onTabChange: (tab: string) => void }) {
   return (
     <div className="mb-7 grid grid-cols-2 overflow-hidden rounded-2xl bg-[#f0eef3] p-2 shadow-[0_5px_16px_rgba(41,28,69,0.07)] lg:grid-cols-6">
@@ -111,11 +86,19 @@ function TabBar({ activeTab, onTabChange }: { activeTab: string; onTabChange: (t
   );
 }
 
-function RashiChartCard({ selectedHouse, setSelectedHouse }: { selectedHouse: number; setSelectedHouse: (house: number) => void }) {
+function DiamondChartCard({
+  selectedHouse,
+  setSelectedHouse,
+  title
+}: {
+  selectedHouse: number;
+  setSelectedHouse: (house: number) => void;
+  title: string;
+}) {
   return (
     <section className="rounded-2xl border border-[#e4dfea] bg-white/92 p-5 shadow-[0_5px_16px_rgba(41,28,69,0.08)]">
       <div className="mb-5 flex items-center justify-between">
-        <h2 className="text-[26px] font-extrabold tracking-[-0.01em]">Rashi Chart (D1)</h2>
+        <h2 className="text-[26px] font-extrabold tracking-[-0.01em]">{title}</h2>
         <button
           aria-label="Expand chart"
           className="grid h-11 w-11 place-items-center rounded-xl bg-[#f1eef7] text-[#4b2a8a]"
@@ -124,11 +107,13 @@ function RashiChartCard({ selectedHouse, setSelectedHouse }: { selectedHouse: nu
           <ExternalLink aria-hidden="true" className="h-6 w-6" />
         </button>
       </div>
-      <NorthIndianDiamondChart
-        houses={houses}
-        selectedHouse={selectedHouse}
-        onHouseSelect={setSelectedHouse}
-      />
+      <div className="mx-auto aspect-square w-full max-w-[520px]">
+        <NorthIndianDiamondChart
+          houses={houses}
+          selectedHouse={selectedHouse}
+          onHouseSelect={setSelectedHouse}
+        />
+      </div>
     </section>
   );
 }
@@ -212,21 +197,50 @@ function HouseDetails() {
 }
 
 function ChartExplorerContent() {
-  const [activeTab, setActiveTab] = useState("Overview");
+  const [activeTab, setActiveTab] = useState(() => tabFromHash(window.location.hash));
   const [selectedHouse, setSelectedHouse] = useState(4);
+  const [selectedBhavaHouse, setSelectedBhavaHouse] = useState(4);
+
+  useEffect(() => {
+    const syncTabWithHash = () => {
+      setActiveTab(tabFromHash(window.location.hash));
+    };
+
+    syncTabWithHash();
+    window.addEventListener("hashchange", syncTabWithHash);
+
+    return () => {
+      window.removeEventListener("hashchange", syncTabWithHash);
+    };
+  }, []);
+
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab);
+    window.history.replaceState(null, "", tabHashByName[tab]);
+  };
 
   return (
     <div>
-      <ChartExplorerTopBar />
-      <TabBar activeTab={activeTab} onTabChange={setActiveTab} />
+      {/* <ChartExplorerTopBar /> */}
+      <TabBar activeTab={activeTab} onTabChange={handleTabChange} />
       {activeTab === "Overview" ? (
         <div className="space-y-7">
-          <div className="grid gap-7 xl:grid-cols-[0.95fr_1.05fr]">
-            <RashiChartCard selectedHouse={selectedHouse} setSelectedHouse={setSelectedHouse} />
-            <BhavaTableCard />
+          <div className="grid gap-7 xl:grid-cols-2">
+            <DiamondChartCard
+              selectedHouse={selectedHouse}
+              setSelectedHouse={setSelectedHouse}
+              title="Rashi Chart (D1)"
+            />
+            <DiamondChartCard
+              selectedHouse={selectedBhavaHouse}
+              setSelectedHouse={setSelectedBhavaHouse}
+              title="Bhava Chart"
+            />
           </div>
           <HouseDetails />
         </div>
+      ) : activeTab === "KP Details" ? (
+        <BhavaTableCard />
       ) : activeTab === "Transits" ? (
         <TransitHouseTimeline />
       ) : (
