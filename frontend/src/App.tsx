@@ -1360,7 +1360,7 @@ function KpCalculatorApp() {
       <div className="mx-auto grid w-full min-w-0 max-w-295 gap-6">
       <section className="grid min-w-0 gap-4.5 rounded-lg border border-[#d8e0e8] bg-white p-5">
         <div className="flex items-start justify-between gap-4">
-          <h1 className="m-0 text-[28px]">SoHam</h1>
+          <h1 className="m-0 text-[28px]">Vimarsha</h1>
           <a
             href="https://mail.google.com/mail/?view=cm&fs=1&to=delulu.vj@gmail.com"
             target="_blank"

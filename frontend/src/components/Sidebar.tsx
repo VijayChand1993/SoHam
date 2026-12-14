@@ -39,12 +39,12 @@ export function Sidebar({ activeLabel = "Home" }: { activeLabel?: string }) {
     >
       <div className="relative z-10 text-center drop-shadow-[0_2px_2px_rgba(0,0,0,0.55)]">
         <img
-          alt="SoHam lotus emblem"
+          alt="Vimasha lotus emblem"
           className="mx-auto h-11 w-16 object-contain lg:h-12 lg:w-18"
           src="/Gradient Lotus Emblem on Purple.png"
         />
         <div className="mt-1 text-[23px] font-extrabold leading-none tracking-[-0.01em] lg:text-[25px]">
-          SoHam
+          Vimarsha
         </div>
         <div className="mt-1.5 text-[12px] font-bold text-white/95 lg:text-[13px]">
           Vedic • KP • Predictions

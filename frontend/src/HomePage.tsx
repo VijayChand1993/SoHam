@@ -176,12 +176,12 @@ function MobileHeader() {
         </button>
         <div className="flex items-center gap-2">
           <img
-            alt="SoHam lotus emblem"
+            alt="Vimarsha lotus emblem"
             className="h-7 w-9 object-contain"
             src="/Gradient Lotus Emblem on Purple.png"
           />
           <div className="text-[clamp(18px,6vw,22px)] font-extrabold tracking-[-0.02em] text-[#0f083d]">
-            SoHam
+            Vimarsha
           </div>
         </div>
         <div className="flex items-center gap-2 min-[390px]:gap-4">
