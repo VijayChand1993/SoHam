@@ -26,7 +26,7 @@ export function AppLayout({
         <Sidebar activeLabel={activeNav} />
         <section className={`h-screen min-w-0 flex-1 overflow-y-auto ${contentClassName}`}>
           {title ? <AppHeader subtitle={subtitle} title={title} /> : null}
-          <div className={headerOverlap ? "relative z-10 -mt-5" : ""}>
+          <div className={headerOverlap ? "relative z-10 -mt-3" : ""}>
             {children}
           </div>
         </section>

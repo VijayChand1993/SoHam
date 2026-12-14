@@ -10,10 +10,30 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { PlaceSearchResult, reversePlace, searchPlaces } from "./api/kpClient";
+import {
+  BhavaChalitChartResponse,
+  calculateBhavaChalitChart,
+  calculateD1Chart,
+  calculateInstantPrashna,
+  calculateKpChart,
+  D1ChartResponse,
+  InstantPrashnaRequest,
+  KpChartResponse,
+  KpChartRequest,
+  PlaceSearchResult,
+  reversePlace,
+  searchPlaces
+} from "./api/kpClient";
 import { AppLayout } from "./layouts/AppLayout";
 
 type Panel = "birth" | "prashna";
+type GeneratedBirthChart = {
+  d1Chart: D1ChartResponse;
+  bhavaChalitChart: BhavaChalitChartResponse;
+  kpChart: KpChartResponse;
+};
+
+const generatedBirthChartStorageKey = "soham.generatedBirthChart";
 
 function panelFromHash(hash: string): Panel {
   return hash === "#ip" ? "prashna" : "birth";
@@ -27,8 +47,8 @@ function FieldShell({
   icon: typeof CalendarDays;
 }) {
   return (
-    <div className="flex min-h-14 items-center gap-4 rounded-xl border border-[#d9d5e1] bg-white px-4 shadow-[0_2px_8px_rgba(53,40,75,0.04)] focus-within:border-[#6a39ba]">
-      <Icon aria-hidden="true" className="h-6 w-6 shrink-0 text-[#140947]" />
+    <div className="flex min-h-11 items-center gap-3 rounded-lg border border-[#d9d5e1] bg-white px-3 shadow-[0_2px_8px_rgba(53,40,75,0.04)] focus-within:border-[#6a39ba]">
+      <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-[#140947]" />
       {children}
     </div>
   );
@@ -61,7 +81,7 @@ function formatCoordinate(value: number, positive: string, negative: string) {
 
 function LocationMeta({ place }: { place: PlaceSearchResult }) {
   return (
-    <div className="mt-4 grid gap-2 px-3 text-[15px] font-bold text-[#5b21b6] sm:grid-cols-3 sm:text-[17px]">
+    <div className="mt-2 grid gap-2 px-2 text-[13px] font-bold text-[#5b21b6] sm:grid-cols-3 sm:text-[14px]">
       <div>Lat: {formatCoordinate(place.latitude, "N", "S")}</div>
       <div>Lon: {formatCoordinate(place.longitude, "E", "W")}</div>
       <div>TZ: {formatTimezone(place.timezone)}</div>
@@ -71,10 +91,14 @@ function LocationMeta({ place }: { place: PlaceSearchResult }) {
 
 function PlacePicker({
   defaultPlace,
-  label
+  label,
+  onPlaceChange,
+  onQueryChange
 }: {
   defaultPlace: PlaceSearchResult;
   label: string;
+  onPlaceChange?: (place: PlaceSearchResult) => void;
+  onQueryChange?: (query: string) => void;
 }) {
   const [placeQuery, setPlaceQuery] = useState(defaultPlace.display_name);
   const [selectedPlace, setSelectedPlace] = useState(defaultPlace);
@@ -132,6 +156,8 @@ function PlacePicker({
 
   const selectPlace = (place: PlaceSearchResult) => {
     setSelectedPlace(place);
+    onPlaceChange?.(place);
+    onQueryChange?.(place.display_name);
     setPlaceQuery(place.display_name);
     setPlaceResults([]);
     setPlaceSearchError("");
@@ -185,14 +211,14 @@ function PlacePicker({
 
   return (
     <label className="relative block">
-      <span className="mb-2 block text-[17px] font-semibold text-[#130d31]">
+      <span className="mb-1.5 block text-[14px] font-semibold text-[#130d31]">
         {label}
       </span>
-      <div className="flex min-h-14 items-center gap-4 rounded-xl border border-[#d9d5e1] bg-white px-4 shadow-[0_2px_8px_rgba(53,40,75,0.04)] focus-within:border-[#6a39ba]">
-        <MapPin aria-hidden="true" className="h-6 w-6 shrink-0 text-[#140947]" />
+      <div className="flex min-h-11 items-center gap-3 rounded-lg border border-[#d9d5e1] bg-white px-3 shadow-[0_2px_8px_rgba(53,40,75,0.04)] focus-within:border-[#6a39ba]">
+        <MapPin aria-hidden="true" className="h-5 w-5 shrink-0 text-[#140947]" />
         <input
           autoComplete="off"
-          className="min-w-0 flex-1 bg-transparent text-[19px] font-medium text-[#171035] outline-none"
+          className="min-w-0 flex-1 bg-transparent text-[15px] font-medium text-[#171035] outline-none"
           value={placeQuery}
           type="text"
           onBlur={() => {
@@ -200,6 +226,7 @@ function PlacePicker({
           }}
           onChange={(event) => {
             setPlaceQuery(event.target.value);
+            onQueryChange?.(event.target.value);
             setShowPlaceSuggestions(true);
           }}
           onFocus={() => {
@@ -210,31 +237,31 @@ function PlacePicker({
         />
         <button
           aria-label={isDetectingLocation ? "Detecting current location" : "Use current location"}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#5a18c8] hover:bg-[#f0e8ff] disabled:cursor-wait disabled:opacity-60"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[#5a18c8] hover:bg-[#f0e8ff] disabled:cursor-wait disabled:opacity-60"
           disabled={isDetectingLocation}
           type="button"
           onClick={useCurrentLocation}
         >
           <LocateFixed
             aria-hidden="true"
-            className={`h-6 w-6 stroke-[2.5] ${isDetectingLocation ? "animate-pulse" : ""}`}
+            className={`h-5 w-5 stroke-[2.4] ${isDetectingLocation ? "animate-pulse" : ""}`}
           />
         </button>
       </div>
       {showPlaceSuggestions && (placeQuery.trim().length >= 3 || isSearchingPlaces) ? (
-        <div className="absolute z-20 mt-2 max-h-72 w-full overflow-y-auto rounded-xl border border-[#ded8e7] bg-white py-2 shadow-[0_14px_30px_rgba(42,30,68,0.16)]">
+        <div className="absolute z-20 mt-1.5 max-h-56 w-full overflow-y-auto rounded-lg border border-[#ded8e7] bg-white py-1.5 shadow-[0_14px_30px_rgba(42,30,68,0.16)]">
           {isSearchingPlaces ? (
-            <div className="px-4 py-3 text-[15px] font-semibold text-[#5a4b75]">
+            <div className="px-3 py-2.5 text-[12px] font-semibold text-[#5a4b75]">
               Searching places...
             </div>
           ) : placeSearchError ? (
-            <div className="px-4 py-3 text-[15px] font-semibold text-[#b83a2b]">
+            <div className="px-3 py-2.5 text-[12px] font-semibold text-[#b83a2b]">
               {placeSearchError}
             </div>
           ) : placeResults.length > 0 ? (
             placeResults.map((place) => (
               <button
-                className="block w-full px-4 py-3 text-left hover:bg-[#f4effa]"
+                className="block w-full px-3 py-2.5 text-left hover:bg-[#f4effa]"
                 key={`${place.display_name}-${place.latitude}-${place.longitude}`}
                 type="button"
                 onMouseDown={(event) => {
@@ -242,30 +269,113 @@ function PlacePicker({
                   selectPlace(place);
                 }}
               >
-                <div className="text-[16px] font-extrabold text-[#130d31]">
+                <div className="text-[14px] font-extrabold text-[#130d31]">
                   {place.display_name}
                 </div>
-                <div className="mt-1 text-[13px] font-semibold text-[#5a4b75]">
+                <div className="mt-1 text-[12px] font-semibold text-[#5a4b75]">
                   Lat {formatCoordinate(place.latitude, "N", "S")} • Lon{" "}
                   {formatCoordinate(place.longitude, "E", "W")} • {formatTimezone(place.timezone)}
                 </div>
               </button>
             ))
           ) : (
-            <div className="px-4 py-3 text-[15px] font-semibold text-[#5a4b75]">
+            <div className="px-3 py-2.5 text-[12px] font-semibold text-[#5a4b75]">
               No matching places found.
             </div>
           )}
         </div>
       ) : null}
       {locationError ? (
-        <div className="mt-3 px-3 text-[14px] font-semibold text-[#b83a2b]">
+        <div className="mt-2 px-2 text-[13px] font-semibold text-[#b83a2b]">
           {locationError}
         </div>
       ) : null}
       <LocationMeta place={selectedPlace} />
     </label>
   );
+}
+
+function parseDateTime(dateValue: string, timeValue: string) {
+  const [year, month, day] = dateValue.split("-").map(Number);
+  const [hour, minute, second = 0] = timeValue.split(":").map(Number);
+
+  return { year, month, day, hour, minute, second };
+}
+
+function buildChartPayload({
+  birthDate,
+  birthPlace,
+  birthTime
+}: {
+  birthDate: string;
+  birthPlace: PlaceSearchResult;
+  birthTime: string;
+}): KpChartRequest {
+  return {
+    name: birthPlace.display_name,
+    birth_datetime: parseDateTime(birthDate, birthTime),
+    location: {
+      name: birthPlace.display_name,
+      latitude: birthPlace.latitude,
+      longitude: birthPlace.longitude,
+      timezone: birthPlace.timezone,
+      elevation: birthPlace.elevation
+    },
+    settings: {
+      ayanamsa_mode: "KP",
+      house_cusp_method: 3,
+      use_true_nodes: false,
+      include_western_planets: false
+    }
+  };
+}
+
+function buildPrashnaChartPayload(place: PlaceSearchResult): InstantPrashnaRequest {
+  return {
+    location: {
+      name: place.display_name,
+      latitude: place.latitude,
+      longitude: place.longitude,
+      timezone: place.timezone,
+      elevation: place.elevation
+    },
+    settings: {
+      ayanamsa_mode: "KP",
+      house_cusp_method: 3,
+      use_true_nodes: false,
+      include_western_planets: false
+    }
+  };
+}
+
+async function generateAndOpenChart(payload: KpChartRequest) {
+  const [kpChart, d1Chart, bhavaChalitChart] = await Promise.all([
+    calculateKpChart(payload),
+    calculateD1Chart(payload),
+    calculateBhavaChalitChart(payload)
+  ]);
+
+  const generatedChart: GeneratedBirthChart = { d1Chart, bhavaChalitChart, kpChart };
+  window.sessionStorage.setItem(
+    generatedBirthChartStorageKey,
+    JSON.stringify(generatedChart)
+  );
+  window.location.href = "/chart-explorer#overview";
+}
+
+async function generateAndOpenInstantPrashnaChart(payload: InstantPrashnaRequest) {
+  const response = await calculateInstantPrashna(payload);
+  const generatedChart: GeneratedBirthChart = {
+    d1Chart: response.d1_chart,
+    bhavaChalitChart: response.bhava_chalit_chart,
+    kpChart: response.kp_chart
+  };
+
+  window.sessionStorage.setItem(
+    generatedBirthChartStorageKey,
+    JSON.stringify(generatedChart)
+  );
+  window.location.href = "/chart-explorer#overview";
 }
 
 function ChartModeTabs({
@@ -276,9 +386,9 @@ function ChartModeTabs({
   setOpenPanel: (panel: Panel) => void;
 }) {
   return (
-    <div className="mb-7 grid grid-cols-2 rounded-2xl bg-[#f2f0f4] p-2 shadow-[0_5px_16px_rgba(41,28,69,0.07)]">
+    <div className="mb-5 grid grid-cols-2 rounded-xl bg-[#f2f0f4] p-1.5 shadow-[0_5px_16px_rgba(41,28,69,0.07)]">
       <button
-        className={`min-h-14 rounded-xl px-3 text-[18px] font-extrabold transition sm:text-[20px] ${
+        className={`min-h-11 rounded-xl px-3 text-[18px] font-extrabold transition sm:text-[15px] ${
           openPanel === "birth"
             ? "bg-[linear-gradient(135deg,#8750cf_0%,#4b229d_100%)] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.25),0_3px_9px_rgba(60,25,130,0.25)]"
             : "text-[#171035]"
@@ -289,7 +399,7 @@ function ChartModeTabs({
         Birth Chart (Natal)
       </button>
       <button
-        className={`min-h-14 rounded-xl px-3 text-[18px] font-extrabold transition sm:text-[20px] ${
+        className={`min-h-11 rounded-xl px-3 text-[18px] font-extrabold transition sm:text-[15px] ${
           openPanel === "prashna"
             ? "bg-[linear-gradient(135deg,#8750cf_0%,#4b229d_100%)] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.25),0_3px_9px_rgba(60,25,130,0.25)]"
             : "text-[#171035]"
@@ -304,52 +414,101 @@ function ChartModeTabs({
 }
 
 function BirthChartPanel() {
+  const [birthDate, setBirthDate] = useState("1993-04-02");
+  const [birthTime, setBirthTime] = useState("01:15");
+  const [birthPlace, setBirthPlace] = useState(defaultBirthPlace);
+  const [birthPlaceQuery, setBirthPlaceQuery] = useState(defaultBirthPlace.display_name);
+  const [formError, setFormError] = useState("");
+  const [isGeneratingChart, setIsGeneratingChart] = useState(false);
+
+  const handleGenerateChart = async () => {
+    setFormError("");
+
+    if (!birthDate || !birthTime || !birthPlace) {
+      setFormError("Date of birth, time of birth, and birth place are required.");
+      return;
+    }
+
+    if (birthPlaceQuery.trim() !== birthPlace.display_name) {
+      setFormError("Select a birth place from the suggestions before generating the chart.");
+      return;
+    }
+
+    setIsGeneratingChart(true);
+
+    try {
+      const payload = buildChartPayload({ birthDate, birthPlace, birthTime });
+      await generateAndOpenChart(payload);
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Unable to generate chart.");
+    } finally {
+      setIsGeneratingChart(false);
+    }
+  };
+
   return (
-    <section className="rounded-2xl border border-[#e2dde8] bg-white/88 p-3 shadow-[0_5px_16px_rgba(41,28,69,0.08)]">
-        <div className="px-2 py-5 sm:px-5">
-          <div className="mb-7 flex items-center gap-4">
-            <NotebookTabs aria-hidden="true" className="h-8 w-8 text-[#5a21b1]" />
-            <h2 className="text-[26px] font-extrabold tracking-[-0.01em] text-[#100943]">
+    <section className="rounded-xl border border-[#e2dde8] bg-white/88 p-3 shadow-[0_5px_16px_rgba(41,28,69,0.08)]">
+        <div className="px-2 py-4 sm:px-4">
+          <div className="mb-5 flex items-center gap-3">
+            <NotebookTabs aria-hidden="true" className="h-5 w-5 text-[#5a21b1]" />
+            <h2 className="text-[21px] font-extrabold tracking-[-0.01em] text-[#100943]">
               Birth Details
             </h2>
           </div>
 
-          <div className="space-y-5">
+          <div className="space-y-4">
             <label className="block">
-              <span className="mb-2 block text-[17px] font-semibold text-[#130d31]">
+              <span className="mb-1.5 block text-[14px] font-semibold text-[#130d31]">
                 Date of Birth
               </span>
               <FieldShell icon={CalendarDays}>
                 <input
-                  className="w-full bg-transparent text-[19px] font-medium text-[#171035] outline-none"
-                  defaultValue="1993-04-02"
+                  className="w-full bg-transparent text-[15px] font-medium text-[#171035] outline-none"
+                  required
                   type="date"
+                  value={birthDate}
+                  onChange={(event) => setBirthDate(event.target.value)}
                 />
               </FieldShell>
             </label>
 
             <label className="block">
-              <span className="mb-2 block text-[17px] font-semibold text-[#130d31]">
+              <span className="mb-1.5 block text-[14px] font-semibold text-[#130d31]">
                 Time of Birth
               </span>
               <FieldShell icon={Clock3}>
                 <input
-                  className="w-full bg-transparent text-[19px] font-medium text-[#171035] outline-none"
-                  defaultValue="01:15"
+                  className="w-full bg-transparent text-[15px] font-medium text-[#171035] outline-none"
+                  required
                   type="time"
+                  value={birthTime}
+                  onChange={(event) => setBirthTime(event.target.value)}
                 />
               </FieldShell>
             </label>
 
-            <PlacePicker defaultPlace={defaultBirthPlace} label="Birth Place" />
+            <PlacePicker
+              defaultPlace={defaultBirthPlace}
+              label="Birth Place"
+              onPlaceChange={setBirthPlace}
+              onQueryChange={setBirthPlaceQuery}
+            />
           </div>
 
+          {formError ? (
+            <div className="mt-4 rounded-lg border border-[#f0c9c2] bg-[#fff3f0] px-3 py-2.5 text-[12px] font-semibold text-[#b83a2b]">
+              {formError}
+            </div>
+          ) : null}
+
           <button
-            className="mt-7 flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-[linear-gradient(135deg,#8a52d4_0%,#351190_100%)] px-6 text-[22px] font-extrabold text-white shadow-[0_5px_11px_rgba(61,22,139,0.28)]"
+            className="mt-7 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[linear-gradient(135deg,#8a52d4_0%,#351190_100%)] px-5 text-[16px] font-extrabold text-white shadow-[0_5px_11px_rgba(61,22,139,0.28)] disabled:cursor-wait disabled:opacity-70"
+            disabled={isGeneratingChart}
             type="button"
+            onClick={handleGenerateChart}
           >
-            Generate Chart
-            <ArrowRight aria-hidden="true" className="h-7 w-7" />
+            {isGeneratingChart ? "Generating Chart..." : "Generate Chart"}
+            <ArrowRight aria-hidden="true" className={`h-5 w-5 ${isGeneratingChart ? "animate-pulse" : ""}`} />
           </button>
         </div>
     </section>
@@ -357,47 +516,89 @@ function BirthChartPanel() {
 }
 
 function PrashnaPanel() {
+  const [place, setPlace] = useState(defaultBirthPlace);
+  const [placeQuery, setPlaceQuery] = useState(defaultBirthPlace.display_name);
+  const [formError, setFormError] = useState("");
+  const [isGeneratingChart, setIsGeneratingChart] = useState(false);
+
+  const handleGeneratePrashnaChart = async () => {
+    setFormError("");
+
+    if (!place) {
+      setFormError("Place is required.");
+      return;
+    }
+
+    if (placeQuery.trim() !== place.display_name) {
+      setFormError("Select a place from the suggestions before generating the chart.");
+      return;
+    }
+
+    setIsGeneratingChart(true);
+
+    try {
+      await generateAndOpenInstantPrashnaChart(buildPrashnaChartPayload(place));
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : "Unable to generate Prashna chart.");
+    } finally {
+      setIsGeneratingChart(false);
+    }
+  };
+
   return (
-    <section className="rounded-2xl border border-[#e2dde8] bg-white/88 p-3 shadow-[0_5px_16px_rgba(41,28,69,0.08)]">
-        <div className="px-2 py-5 sm:px-5">
-          <div className="mb-7 flex items-center gap-5">
-            <div className="grid h-18 w-18 shrink-0 place-items-center rounded-full bg-[#efe7ff] text-[#2511b5]">
-              <CircleHelp aria-hidden="true" className="h-12 w-12 stroke-[2.4]" />
+    <section className="rounded-xl border border-[#e2dde8] bg-white/88 p-3 shadow-[0_5px_16px_rgba(41,28,69,0.08)]">
+        <div className="px-2 py-4 sm:px-4">
+          <div className="mb-5 flex items-center gap-3">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#efe7ff] text-[#2511b5]">
+              <CircleHelp aria-hidden="true" className="h-7 w-7 stroke-[2.4]" />
             </div>
             <div>
-              <h2 className="text-[26px] font-extrabold tracking-[-0.01em] text-[#100943]">
+              <h2 className="text-[21px] font-extrabold tracking-[-0.01em] text-[#100943]">
                 Prashna / Horary
               </h2>
-              <p className="mt-1 max-w-[560px] text-[17px] font-medium leading-snug text-[#4b416d]">
+              <p className="mt-1 max-w-[520px] text-[14px] font-medium leading-snug text-[#4b416d]">
                 Ask a specific question and get a KP chart with predictions.
               </p>
             </div>
           </div>
 
           <label className="block">
-            <span className="mb-2 block text-[17px] font-semibold text-[#130d31]">
+            <span className="mb-1.5 block text-[14px] font-semibold text-[#130d31]">
               Question (Optional)
             </span>
             <textarea
-              className="min-h-28 w-full resize-none rounded-xl border border-[#d9d5e1] bg-white px-4 py-3 text-[19px] font-medium text-[#171035] outline-none shadow-[0_2px_8px_rgba(53,40,75,0.04)] focus:border-[#6a39ba]"
+              className="min-h-24 w-full resize-none rounded-xl border border-[#d9d5e1] bg-white px-3 py-2.5 text-[13px] font-medium text-[#171035] outline-none shadow-[0_2px_8px_rgba(53,40,75,0.04)] focus:border-[#6a39ba]"
               defaultValue="Will I get a job change in the next 3 months?"
               maxLength={200}
             />
-            <div className="mt-2 text-right text-[16px] font-semibold text-[#4b416d]">
+            <div className="mt-1.5 text-right text-[13px] font-semibold text-[#4b416d]">
               48/200
             </div>
           </label>
 
-          <div className="mt-5">
-            <PlacePicker defaultPlace={defaultBirthPlace} label="Place" />
+          <div className="mt-4">
+            <PlacePicker
+              defaultPlace={defaultBirthPlace}
+              label="Place"
+              onPlaceChange={setPlace}
+              onQueryChange={setPlaceQuery}
+            />
           </div>
 
+          {formError ? (
+            <div className="mt-4 rounded-lg border border-[#f0c9c2] bg-[#fff3f0] px-3 py-2.5 text-[12px] font-semibold text-[#b83a2b]">
+              {formError}
+            </div>
+          ) : null}
+
           <button
-            className="mt-7 flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-[linear-gradient(135deg,#8a52d4_0%,#351190_100%)] px-6 text-[22px] font-extrabold text-white shadow-[0_5px_11px_rgba(61,22,139,0.28)]"
+            className="mt-7 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[linear-gradient(135deg,#8a52d4_0%,#351190_100%)] px-5 text-[16px] font-extrabold text-white shadow-[0_5px_11px_rgba(61,22,139,0.28)] disabled:cursor-wait disabled:opacity-70"
+            disabled={isGeneratingChart}
             type="button"
+            onClick={handleGeneratePrashnaChart}
           >
-            Generate Prashna Chart
-            <ArrowRight aria-hidden="true" className="h-7 w-7" />
+            {isGeneratingChart ? "Generating Prashna Chart..." : "Generate Prashna Chart"}
+            <ArrowRight aria-hidden="true" className={`h-5 w-5 ${isGeneratingChart ? "animate-pulse" : ""}`} />
           </button>
         </div>
     </section>
@@ -425,19 +626,19 @@ export default function CreateChartPage() {
     window.history.replaceState(null, "", panel === "birth" ? "#birth-chart" : "#ip");
   };
   const pageContent = (
-    <div className="mx-auto max-w-[760px]">
-      <header className="mb-7 flex items-center gap-4 md:hidden">
+    <div className="mx-auto max-w-[680px]">
+      <header className="mb-5 flex items-center gap-3 md:hidden">
         <button
           aria-label="Back to home"
-          className="grid h-12 w-12 place-items-center rounded-full text-[#120843] hover:bg-[#f0eaf5]"
+          className="grid h-10 w-10 place-items-center rounded-full text-[#120843] hover:bg-[#f0eaf5]"
           type="button"
           onClick={() => {
             window.location.href = "/home";
           }}
         >
-          <ArrowLeft aria-hidden="true" className="h-8 w-8 stroke-[2.4]" />
+          <ArrowLeft aria-hidden="true" className="h-6 w-6 stroke-[2.4]" />
         </button>
-        <h1 className="text-[clamp(30px,6vw,40px)] font-extrabold tracking-[-0.02em]">
+        <h1 className="text-[clamp(24px,5vw,32px)] font-extrabold tracking-[-0.02em]">
           Create Chart
         </h1>
       </header>
@@ -454,14 +655,14 @@ export default function CreateChartPage() {
       contentClassName="bg-[#fbf8fb]"
       headerOverlap
       mobileChildren={
-        <main className="min-h-screen bg-[#fbf8fb] p-4 font-sans text-[#100943] sm:p-6 md:hidden">
+        <main className="min-h-screen bg-[#fbf8fb] p-3 font-sans text-[#100943] sm:p-4 md:hidden">
           {pageContent}
         </main>
       }
       subtitle="Create natal charts and instant KP prashna charts"
       title="Create Chart"
     >
-      <div className="px-6 pb-8 lg:px-8">
+      <div className="px-5 pb-6 lg:px-6">
         {pageContent}
       </div>
     </AppLayout>
