@@ -14,9 +14,11 @@ import {
   BhavaChalitChartResponse,
   calculateBhavaChalitChart,
   calculateD1Chart,
+  calculateHouseSignificators,
   calculateInstantPrashna,
   calculateKpChart,
   D1ChartResponse,
+  HouseSignificatorsChartResponse,
   InstantPrashnaRequest,
   KpChartResponse,
   KpChartRequest,
@@ -30,6 +32,7 @@ type Panel = "birth" | "prashna";
 type GeneratedBirthChart = {
   d1Chart: D1ChartResponse;
   bhavaChalitChart: BhavaChalitChartResponse;
+  houseSignificators: HouseSignificatorsChartResponse;
   kpChart: KpChartResponse;
 };
 
@@ -349,13 +352,19 @@ function buildPrashnaChartPayload(place: PlaceSearchResult): InstantPrashnaReque
 }
 
 async function generateAndOpenChart(payload: KpChartRequest) {
-  const [kpChart, d1Chart, bhavaChalitChart] = await Promise.all([
+  const [kpChart, d1Chart, bhavaChalitChart, houseSignificators] = await Promise.all([
     calculateKpChart(payload),
     calculateD1Chart(payload),
-    calculateBhavaChalitChart(payload)
+    calculateBhavaChalitChart(payload),
+    calculateHouseSignificators(payload)
   ]);
 
-  const generatedChart: GeneratedBirthChart = { d1Chart, bhavaChalitChart, kpChart };
+  const generatedChart: GeneratedBirthChart = {
+    d1Chart,
+    bhavaChalitChart,
+    houseSignificators,
+    kpChart
+  };
   window.sessionStorage.setItem(
     generatedBirthChartStorageKey,
     JSON.stringify(generatedChart)
@@ -368,6 +377,7 @@ async function generateAndOpenInstantPrashnaChart(payload: InstantPrashnaRequest
   const generatedChart: GeneratedBirthChart = {
     d1Chart: response.d1_chart,
     bhavaChalitChart: response.bhava_chalit_chart,
+    houseSignificators: response.house_significators,
     kpChart: response.kp_chart
   };
 

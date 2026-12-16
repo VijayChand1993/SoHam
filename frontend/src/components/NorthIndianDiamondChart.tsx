@@ -1,4 +1,5 @@
 export type ChartPlanet = {
+  isTransit?: boolean;
   label: string;
   stateFlags?: {
     retrograde: boolean;
@@ -14,25 +15,40 @@ export interface ChartHouse {
   planets: Array<string | ChartPlanet>;
 }
 
-const positions: Record<number, { x: number; y: number }> = {
+const rashiNumberPositions: Record<number, { x: number; y: number }> = {
+  1: { x: 150, y: 145 },
+  2: { x: 75, y: 70 },
+  3: { x: 65, y: 78 },
+  4: { x: 140, y: 155 },
+  5: { x: 65, y: 230 },
+  6: { x: 75, y: 235 },
+  7: { x: 150, y: 160 },
+  8: { x: 224, y: 240 },
+  9: { x: 235, y: 230 },
+  10: { x: 160, y: 155 },
+  11: { x: 230, y: 78 },
+  12: { x: 224, y: 70 }
+};
+
+const planetPositions: Record<number, { x: number; y: number }> = {
   1: { x: 150, y: 54 },
-  2: { x: 66, y: 28 },
-  3: { x: 24, y: 78 },
-  4: { x: 75, y: 150 },
-  5: { x: 24, y: 224 },
-  6: { x: 78, y: 266 },
+  2: { x: 70, y: 10 },
+  3: { x: 30, y: 50 },
+  4: { x: 75, y: 100 },
+  5: { x: 24, y: 200 },
+  6: { x: 80, y: 250 },
   7: { x: 150, y: 214 },
-  8: { x: 224, y: 266 },
-  9: { x: 252, y: 224 },
-  10: { x: 245, y: 150 },
-  11: { x: 268, y: 78 },
-  12: { x: 224, y: 28 }
+  8: { x: 224, y: 250 },
+  9: { x: 270, y: 190 },
+  10: { x: 220, y: 120 },
+  11: { x: 270, y: 50 },
+  12: { x: 224, y: 10 }
 };
 
 const planetColors: Record<string, string> = {
   Asc: "#1428b5",
   Su: "#e85d04",
-  Mo: "#fff3c4",
+  Mo: "#d59df2",
   Ma: "#d00000",
   Me: "#159447",
   Ju: "#f2c230",
@@ -147,7 +163,8 @@ export function NorthIndianDiamondChart({
 
       {Array.from({ length: 12 }, (_, index) => {
         const houseNumber = index + 1;
-        const position = positions[houseNumber];
+        const rashiNumberPosition = rashiNumberPositions[houseNumber];
+        const planetPosition = planetPositions[houseNumber];
         const house = getHouse(houseNumber);
         const planets = house?.planets ?? [];
         const displayNumber = house?.displayNumber ?? houseNumber;
@@ -160,17 +177,57 @@ export function NorthIndianDiamondChart({
           >
             <text
               fill="#100943"
-              fontSize="13"
+              fontSize="8"
               fontWeight="700"
               textAnchor="middle"
-              x={position.x}
-              y={position.y}
+              x={rashiNumberPosition.x}
+              y={rashiNumberPosition.y}
             >
               {displayNumber}
             </text>
             {planets.map((planet, planetIndex) => {
               const planetLabel = getPlanetLabel(planet);
               const stateText = getPlanetStateText(planet);
+              const isTransit =
+                typeof planet !== "string" && Boolean(planet.isTransit);
+              const y = planetPosition.y + 18 + planetIndex * 16;
+
+              if (isTransit) {
+                const planetColor = planetColors[planetLabel] ?? "#3a2455";
+
+                return (
+                  <g key={`${houseNumber}-${planetLabel}-${planetIndex}`}>
+                    <circle
+                      cx={planetPosition.x}
+                      cy={y - 4}
+                      fill="#fffdf9"
+                      fillOpacity="0.72"
+                      r="10"
+                      stroke={planetColor}
+                      strokeOpacity="0.42"
+                      strokeWidth="1.2"
+                    />
+                    <text
+                      fill={planetColor}
+                      fontSize="10"
+                      fontWeight="900"
+                      paintOrder="stroke"
+                      stroke="#fffdf9"
+                      strokeWidth="1.8"
+                      textAnchor="middle"
+                      x={planetPosition.x}
+                      y={y}
+                    >
+                      {planetLabel}
+                      {stateText ? (
+                        <tspan baselineShift="sub" fontSize="7">
+                          {stateText}
+                        </tspan>
+                      ) : null}
+                    </text>
+                  </g>
+                );
+              }
 
               return (
                 <text
@@ -182,8 +239,8 @@ export function NorthIndianDiamondChart({
                   stroke={planetTextStrokes[planetLabel] ?? "transparent"}
                   strokeWidth={planetTextStrokes[planetLabel] ? 0.8 : 0}
                   textAnchor="middle"
-                  x={position.x}
-                  y={position.y + 18 + planetIndex * 16}
+                  x={planetPosition.x}
+                  y={y}
                 >
                   {planetLabel}
                   {stateText ? (
