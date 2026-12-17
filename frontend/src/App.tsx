@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Clipboard, Info, LoaderCircle, LocateFixed, Mail, Sparkles } from "lucide-react";
+import { Bookmark, Check, Clipboard, Info, LoaderCircle, LocateFixed, Mail, Sparkles } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 
 import {
@@ -31,10 +31,14 @@ import {
   searchPlaces,
   TodayPredictionRequest
 } from "./api/kpClient";
+import { createSavedChart, SavedChartCreatePayload } from "./api/savedChartClient";
+import { useAuth } from "./auth/AuthContext";
+import { AuthModal } from "./components/AuthModal";
 import { NorthIndianChart } from "./components/NorthIndianChart";
 import ChartExplorerPage from "./ChartExplorerPage";
 import CreateChartPage from "./CreateChartPage";
 import HomePage from "./HomePage";
+import SavedChartsPage from "./SavedChartsPage";
 
 const defaultDate = "1993-04-02";
 const defaultTime = "01:15:00";
@@ -818,6 +822,7 @@ function ResultsTable({
 }
 
 function KpCalculatorApp() {
+  const { isAuthenticated, token } = useAuth();
   const [chartMode, setChartMode] = useState<ChartMode>("birth_chart");
   const [birthChartResult, setBirthChartResult] = useState<ChartResult | null>(
     null
@@ -854,6 +859,10 @@ function KpCalculatorApp() {
   const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
   const [isCalculating, setIsCalculating] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [pendingSavePayload, setPendingSavePayload] =
+    useState<SavedChartCreatePayload | null>(null);
+  const [isSavingChart, setIsSavingChart] = useState(false);
   const latestPlaceSearchId = useRef(0);
   const latestTransitRequestId = useRef(0);
   const activeResult =
@@ -867,6 +876,71 @@ function KpCalculatorApp() {
   const selectedHousePrediction = selectedSignificatorHouse
     ? housePredictionByHouse[selectedSignificatorHouse.house_number] ?? null
     : null;
+
+  function buildSavedChartPayload(): SavedChartCreatePayload | null {
+    if (!chart) {
+      return null;
+    }
+
+    return {
+      title:
+        chartMode === "instant_prashna"
+          ? `Instant Prashna - ${chart.location.name}`
+          : `${chart.name || "Birth Chart"} - ${chart.location.name}`,
+      person_name: chartMode === "instant_prashna" ? null : chart.name || null,
+      birth_datetime: chart.birth_datetime,
+      location: chart.location,
+      settings: chart.settings,
+      computed_snapshot: activeResult as unknown as Record<string, unknown>,
+      notes: null
+    };
+  }
+
+  async function saveChartPayload(payload: SavedChartCreatePayload) {
+    if (!token) {
+      setPendingSavePayload(payload);
+      setIsAuthOpen(true);
+      return;
+    }
+
+    setIsSavingChart(true);
+    setStatus("");
+    try {
+      await createSavedChart(token, payload);
+      setPendingSavePayload(null);
+      setStatus("Chart saved.");
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Could not save chart.");
+    } finally {
+      setIsSavingChart(false);
+    }
+  }
+
+  async function handleSaveChart() {
+    const payload = buildSavedChartPayload();
+    if (!payload) {
+      return;
+    }
+
+    if (!isAuthenticated) {
+      setPendingSavePayload(payload);
+      setIsAuthOpen(true);
+      return;
+    }
+
+    await saveChartPayload(payload);
+  }
+
+  useEffect(() => {
+    if (
+      pendingSavePayload &&
+      isAuthenticated &&
+      token &&
+      !isSavingChart
+    ) {
+      void saveChartPayload(pendingSavePayload);
+    }
+  }, [isAuthenticated, isSavingChart, pendingSavePayload, token]);
 
   const selectedPlaceLabel = useMemo(() => {
     if (!selectedPlace) {
@@ -1602,6 +1676,30 @@ function KpCalculatorApp() {
 
       {(chart || d1Chart || bhavaChalitChart) && (
         <section className="grid min-w-0 gap-6 rounded-lg border border-[#d8e0e8] bg-white p-5">
+          {chart ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="m-0 text-lg">Chart Result</h2>
+                <div className="text-sm text-[#5d6876]">
+                  {chart.name || chart.location.name}
+                </div>
+              </div>
+              <button
+                className="inline-flex min-h-10 items-center gap-2 rounded-md border border-[#214668] bg-[#214668] px-3.5 font-bold text-white disabled:cursor-wait disabled:opacity-65"
+                disabled={isSavingChart}
+                type="button"
+                onClick={() => void handleSaveChart()}
+              >
+                {isSavingChart ? (
+                  <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Bookmark aria-hidden="true" className="h-4 w-4" />
+                )}
+                Save Chart
+              </button>
+            </div>
+          ) : null}
+
           {chartMode === "instant_prashna" && instantPrashnaDateTime && chart && (
             <div className="rounded-md border border-[#d8e0e8] bg-[#f5f7fa] px-3 py-2 text-sm text-[#5d6876]">
               Instant Prashna calculated for:{" "}
@@ -1727,6 +1825,11 @@ function KpCalculatorApp() {
           predictionError={todayPredictionError}
         />
       )}
+      {isAuthOpen ? (
+        <AuthModal
+          onClose={() => setIsAuthOpen(false)}
+        />
+      ) : null}
       </div>
     </main>
   );
@@ -1743,6 +1846,10 @@ export default function App() {
 
   if (window.location.pathname === "/home") {
     return <HomePage />;
+  }
+
+  if (window.location.pathname === "/saved-charts") {
+    return <SavedChartsPage />;
   }
 
   return <KpCalculatorApp />;

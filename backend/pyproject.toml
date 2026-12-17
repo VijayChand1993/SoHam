@@ -3,31 +3,35 @@ name = "soham"
 version = "0.1.0"
 description = "SoHam KP astrology chart application"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.11,<3.12"
 dependencies = [
+    "alembic>=1.17.2",
+    "email-validator>=2.3.0",
     "fastapi>=0.162.4",
     "geocoder==1.38.1",
     "geopy==2.4.1",
     "img2pdf==0.5.1",
     "numpy==2.1.1",
     "openai>=2.8.1",
-    "pyjhora",
+    "passlib[argon2]>=1.7.4",
+    "pyjhora==5.0.0",
+    "psycopg[binary]>=3.3.2",
     "pyqt6==6.7.1",
     "pyqtgraph==0.13.7",
     "pyswisseph==2.10.3.2",
     "python-dateutil==2.9.0.post0",
     "python-dotenv>=1.0.0",
+    "pydantic-settings>=2.12.0",
+    "pyjwt>=2.10.1",
     "pytz==2024.1",
     "requests==2.32.3",
     "reverse-geocode==1.6.6",
     "rich>=15.0.0",
     "setuptools==69.5.1",
+    "sqlalchemy>=2.0.45",
     "timezonefinder==6.5.2",
     "uvicorn>=0.54.0",
 ]
-
-[tool.uv.sources]
-pyjhora = { git = "https://github.com/naturalstupid/PyJHora.git" }
 
 [dependency-groups]
 dev = [

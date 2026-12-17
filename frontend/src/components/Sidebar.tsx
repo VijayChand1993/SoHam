@@ -21,7 +21,7 @@ const navItems: NavItem[] = [
   { label: "Create Chart", icon: Sparkles, href: "/create-chart" },
   { label: "Chart Explorer", icon: Boxes, href: "/chart-explorer" },
   { label: "Today's Prediction", icon: CalendarDays },
-  { label: "Saved Charts", icon: Bookmark },
+  { label: "Saved Charts", icon: Bookmark, href: "/saved-charts" },
   { label: "Tools", icon: Wrench },
   { label: "Settings", icon: Settings }
 ];

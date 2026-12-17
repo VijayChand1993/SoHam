@@ -1,4 +1,6 @@
-import { Bell, Search } from "lucide-react";
+import { Bell, LogOut, Search, UserRound } from "lucide-react";
+
+import { useAuth } from "../auth/AuthContext";
 
 export function AppHeader({
   subtitle,
@@ -7,6 +9,9 @@ export function AppHeader({
   subtitle?: string;
   title: string;
 }) {
+  const { isAuthenticated, logout, user } = useAuth();
+  const displayInitial = user?.display_name?.charAt(0).toUpperCase() ?? "S";
+
   return (
     <header
       className="relative min-h-36 overflow-hidden px-6 pt-7 lg:min-h-40 lg:px-9 lg:pt-9 xl:min-h-44"
@@ -20,8 +25,21 @@ export function AppHeader({
       <div className="absolute right-4 top-3 flex h-10 items-center gap-3 rounded-xl bg-[#fff1df]/90 px-4 text-[#0f084b] shadow-[0_10px_28px_rgba(93,57,90,0.12)] lg:h-11 lg:gap-4 lg:px-5">
         <Search aria-hidden="true" className="h-5 w-5 stroke-[2.5] lg:h-5 lg:w-5" />
         <Bell aria-hidden="true" className="h-5 w-5 stroke-[2.5] lg:h-5 lg:w-5" />
+        {isAuthenticated ? (
+          <button
+            aria-label="Logout"
+            className="grid h-8 w-8 place-items-center rounded-md hover:bg-white/60"
+            title={user?.email}
+            type="button"
+            onClick={() => void logout()}
+          >
+            <LogOut aria-hidden="true" className="h-5 w-5" />
+          </button>
+        ) : (
+          <UserRound aria-hidden="true" className="h-5 w-5 stroke-[2.5]" />
+        )}
         <div className="grid h-8 w-8 place-items-center rounded-full bg-[#38148a] text-[17px] font-extrabold text-white shadow-[inset_0_0_0_2px_rgba(255,255,255,0.25)] lg:h-9 lg:w-9 lg:text-[18px]">
-          S
+          {displayInitial}
         </div>
       </div>
 

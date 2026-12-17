@@ -17,6 +17,8 @@ from app.models import (
     TodayPredictionRequest,
     TodayPredictionResponse,
 )
+from app.routers.auth import router as auth_router
+from app.routers.saved_charts import router as saved_charts_router
 from app.services.ai_predictions import (
     calculate_house_prediction_response,
     calculate_today_prediction_response,
@@ -45,6 +47,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(auth_router)
+app.include_router(saved_charts_router)
 
 
 @app.get("/api/health", response_model=HealthResponse)

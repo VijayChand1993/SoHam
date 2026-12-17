@@ -23,6 +23,24 @@ cd backend
 .venv/bin/python -m pytest
 ```
 
+Database setup:
+
+```bash
+cd backend
+createdb soham
+cp .env.example .env
+# Update DATABASE_URL in .env if your local PostgreSQL user/password differs.
+uv run alembic upgrade head
+```
+
+Create a new database migration after model changes:
+
+```bash
+cd backend
+uv run alembic revision --autogenerate -m "describe change"
+uv run alembic upgrade head
+```
+
 Show paid-reference match percentages:
 
 ```bash
