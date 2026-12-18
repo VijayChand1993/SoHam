@@ -1844,7 +1844,7 @@ export default function App() {
     return <CreateChartPage />;
   }
 
-  if (window.location.pathname === "/home") {
+  if (window.location.pathname === "/home" || window.location.pathname === "/") {
     return <HomePage />;
   }
 
@@ -1852,5 +1852,9 @@ export default function App() {
     return <SavedChartsPage />;
   }
 
-  return <KpCalculatorApp />;
+  if (window.location.pathname === "/v1") {
+    return <KpCalculatorApp />;
+  }
+
+  return <HomePage />;
 }

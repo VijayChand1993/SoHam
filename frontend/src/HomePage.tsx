@@ -48,8 +48,8 @@ const actionCards: ActionCard[] = [
     href: "/chart-explorer"
   },
   {
-    title: "Today's Prediction",
-    description: "Personalized guidance for today",
+    title: "Prediction",
+    description: "Personalized guidance for you",
     icon: CalendarDays,
     tone: "saffron"
   }
