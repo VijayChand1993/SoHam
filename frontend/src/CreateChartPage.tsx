@@ -26,6 +26,7 @@ import {
   reversePlace,
   searchPlaces
 } from "./api/kpClient";
+import { MobilePageShell } from "./components/MobileChrome";
 import { AppLayout } from "./layouts/AppLayout";
 
 type Panel = "birth" | "prashna";
@@ -37,6 +38,7 @@ type GeneratedBirthChart = {
 };
 
 const generatedBirthChartStorageKey = "soham.generatedBirthChart";
+const openSavedChartStorageKey = "soham.openSavedChart";
 
 function panelFromHash(hash: string): Panel {
   return hash === "#ip" ? "prashna" : "birth";
@@ -369,6 +371,7 @@ async function generateAndOpenChart(payload: KpChartRequest) {
     generatedBirthChartStorageKey,
     JSON.stringify(generatedChart)
   );
+  window.sessionStorage.removeItem(openSavedChartStorageKey);
   window.location.href = "/chart-explorer#overview";
 }
 
@@ -385,6 +388,7 @@ async function generateAndOpenInstantPrashnaChart(payload: InstantPrashnaRequest
     generatedBirthChartStorageKey,
     JSON.stringify(generatedChart)
   );
+  window.sessionStorage.removeItem(openSavedChartStorageKey);
   window.location.href = "/chart-explorer#overview";
 }
 
@@ -665,14 +669,14 @@ export default function CreateChartPage() {
       contentClassName="bg-[#fbf8fb]"
       headerOverlap
       mobileChildren={
-        <main className="min-h-screen bg-[#fbf8fb] p-3 font-sans text-[#100943] sm:p-4 md:hidden">
-          {pageContent}
-        </main>
+        <MobilePageShell>
+          <div className="p-3 sm:p-4">{pageContent}</div>
+        </MobilePageShell>
       }
       subtitle="Create natal charts and instant KP prashna charts"
       title="Create Chart"
     >
-      <div className="px-5 pb-6 lg:px-6">
+      <div className="mt-5 px-5 pb-6 lg:px-6">
         {pageContent}
       </div>
     </AppLayout>

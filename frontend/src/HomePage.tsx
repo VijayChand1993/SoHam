@@ -1,20 +1,18 @@
 import {
-  Bell,
   CalendarDays,
   ChevronRight,
   CircleAlert,
   CircleHelp,
   Grid2X2,
   Home,
-  Menu,
   MoreHorizontal,
   Sparkles,
   ThumbsUp,
   UserRound,
   BookOpen,
-  Bookmark
 } from "lucide-react";
 
+import { MobilePageShell } from "./components/MobileChrome";
 import { AppLayout } from "./layouts/AppLayout";
 
 type ActionCard = {
@@ -77,14 +75,6 @@ const insights = [
     color: "text-[#22aa3a]"
   },
   { text: "Be cautious: Expenses", icon: CircleAlert, color: "text-[#ef311d]" }
-];
-
-const bottomTabs = [
-  { label: "Home", icon: Home, active: true },
-  { label: "Charts", icon: Grid2X2 },
-  { label: "Today", icon: CalendarDays },
-  { label: "Saved", icon: Bookmark },
-  { label: "More", icon: Sparkles }
 ];
 
 function ActionCard({ card }: { card: ActionCard }) {
@@ -151,67 +141,9 @@ function MobileActionTile({ card }: { card: ActionCard }) {
   );
 }
 
-function MobileHeader() {
-  return (
-    <header className="px-[clamp(16px,5vw,22px)] pb-4 pt-3">
-      <div className="flex h-6 items-center justify-between text-[#100844]">
-        <div className="text-[15px] font-extrabold">10:20</div>
-        <div className="flex items-center gap-1.5">
-          <div className="flex h-4 items-end gap-0.5">
-            <span className="h-1.5 w-1 rounded-sm bg-[#0b0735]" />
-            <span className="h-2.5 w-1 rounded-sm bg-[#0b0735]" />
-            <span className="h-3.5 w-1 rounded-sm bg-[#0b0735]" />
-            <span className="h-4 w-1 rounded-sm bg-[#0b0735]" />
-          </div>
-          <div className="h-4 w-5 rounded-[7px_7px_3px_3px] border-[3px] border-[#0b0735] border-b-0" />
-          <div className="h-3.5 w-7 rounded-[3px] border-2 border-[#0b0735] p-0.5">
-            <div className="h-full w-5 rounded-[1px] bg-[#0b0735]" />
-          </div>
-        </div>
-      </div>
-
-      <div className="mt-4 flex items-center justify-between gap-3">
-        <button aria-label="Open menu" className="text-[#281074]" type="button">
-          <Menu aria-hidden="true" className="h-5 w-5 stroke-[2.4] min-[390px]:h-6 min-[390px]:w-6" />
-        </button>
-        <div className="flex items-center gap-2">
-          <img
-            alt="Vimarsha lotus emblem"
-            className="h-7 w-9 object-contain"
-            src="/Gradient Lotus Emblem on Purple.png"
-          />
-          <div className="text-[clamp(18px,6vw,22px)] font-extrabold tracking-[-0.02em] text-[#0f083d]">
-            Vimarsha
-          </div>
-        </div>
-        <div className="flex items-center gap-2 min-[390px]:gap-4">
-          <button aria-label="Notifications" className="relative text-[#160852]" type="button">
-            <Bell aria-hidden="true" className="h-5 w-5 stroke-[2.4] min-[390px]:h-6 min-[390px]:w-6" />
-            <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full bg-[#ff4a32]" />
-          </button>
-          <div className="grid h-5 w-5 place-items-center rounded-full bg-[#3b168d] text-[16px] font-extrabold text-white shadow-[inset_0_0_0_2px_rgba(255,255,255,0.25)] min-[390px]:h-8 min-[390px]:w-8 min-[390px]:text-[16px]">
-            S
-          </div>
-        </div>
-      </div>
-    </header>
-  );
-}
-
 function MobileHomePage() {
   return (
-    <main className="min-h-screen bg-[#f5f0f8] font-sans text-[#100a45] md:hidden">
-      <div
-        className="mx-auto flex min-h-svh w-full max-w-120 flex-col overflow-hidden bg-[#fffdfb]"
-        style={{
-          backgroundImage: "url('/dashboard-sunrise-background.png')",
-          backgroundPosition: "center -28px",
-          backgroundRepeat: "no-repeat",
-          backgroundSize: "auto 220px"
-        }}
-      >
-        <MobileHeader />
-
+    <MobilePageShell withBackground>
         <section className="px-[clamp(16px,5vw,22px)]">
           <h1 className="text-[clamp(22px,6vw,26px)] font-extrabold leading-tight tracking-[-0.01em]">
             Namaste 🙏
@@ -239,29 +171,7 @@ function MobileHomePage() {
             <ChevronRight aria-hidden="true" className="h-5 w-5 stroke-[2.5] text-[#140a48]" />
           </div>
         </section>
-
-        <nav className="mt-auto grid grid-cols-5 border-t border-[#e4deea] bg-white/96 px-2 pb-[max(12px,env(safe-area-inset-bottom))] pt-2 shadow-[0_-7px_22px_rgba(32,23,63,0.08)] min-[390px]:px-4 min-[390px]:pt-4">
-          {bottomTabs.map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <button
-                className={`flex flex-col items-center gap-1.5 text-[11px] font-bold min-[390px]:text-[12px] ${
-                  tab.active ? "text-[#5b16b1]" : "text-[#2d2552]"
-                }`}
-                key={tab.label}
-                type="button"
-              >
-                <Icon
-                  aria-hidden="true"
-                  className={`h-5 w-5 stroke-[2.4] min-[390px]:h-5 min-[390px]:w-5 ${tab.active ? "fill-[#5b16b1]/15" : ""}`}
-                />
-                {tab.label}
-              </button>
-            );
-          })}
-        </nav>
-      </div>
-    </main>
+    </MobilePageShell>
   );
 }
 
@@ -275,7 +185,7 @@ export default function HomePage() {
       title="Namaste 🙏"
     >
       <div className="flex min-h-0 flex-col bg-[#fbf8f8]">
-        <div className="flex-1 px-5 pb-5 lg:px-6 lg:pb-6">
+        <div className="flex-1 mt-5 px-5 pb-5 lg:px-6 lg:pb-6">
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
             {actionCards.map((card) => (
               <ActionCard card={card} key={card.title} />

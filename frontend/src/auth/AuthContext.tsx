@@ -109,6 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     const activeToken = token;
     clearSession();
+    window.sessionStorage.clear();
 
     try {
       await logoutRequest(activeToken);

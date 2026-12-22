@@ -13,9 +13,9 @@ export function AuthModal({
   const { login, signup } = useAuth();
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [displayName, setDisplayName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState("test@test.com");
   const [phoneNumber, setPhoneNumber] = useState("");
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState("test@test.com");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 

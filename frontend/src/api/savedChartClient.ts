@@ -26,6 +26,10 @@ export type SavedChartCreatePayload = {
   notes?: string | null;
 };
 
+export type SavedChartUpdatePayload = {
+  title?: string;
+};
+
 async function requestJson<T>(
   path: string,
   token: string,
@@ -64,4 +68,24 @@ export function createSavedChart(
 
 export function listSavedCharts(token: string): Promise<SavedChart[]> {
   return requestJson<SavedChart[]>("/api/saved-charts", token);
+}
+
+export function deleteSavedChart(
+  token: string,
+  chartId: string
+): Promise<void> {
+  return requestJson<void>(`/api/saved-charts/${chartId}`, token, {
+    method: "DELETE"
+  });
+}
+
+export function updateSavedChart(
+  token: string,
+  chartId: string,
+  payload: SavedChartUpdatePayload
+): Promise<SavedChart> {
+  return requestJson<SavedChart>(`/api/saved-charts/${chartId}`, token, {
+    method: "PATCH",
+    body: JSON.stringify(payload)
+  });
 }
