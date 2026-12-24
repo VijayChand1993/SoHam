@@ -45,7 +45,7 @@ export function AuthModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[#120843]/45 px-4">
+    <div className="fixed inset-0 z-[1000] grid place-items-center bg-[#120843]/45 px-4">
       <div className="w-full max-w-md rounded-lg bg-white p-5 text-[#100943] shadow-[0_22px_60px_rgba(20,12,54,0.28)]">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-xl font-extrabold">

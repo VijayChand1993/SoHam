@@ -17,6 +17,7 @@ import {
   X
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import ReactMarkdown from "react-markdown";
 
 import {
@@ -436,7 +437,7 @@ function SaveChartModal({
   const trimmedTitle = title.trim();
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[#120843]/45 px-4">
+    <div className="fixed inset-0 z-1000 grid place-items-center bg-[#120843]/45 px-4">
       <section className="w-full max-w-md rounded-xl bg-white p-5 text-[#100943] shadow-[0_22px_60px_rgba(20,12,54,0.28)]">
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-xl font-extrabold">Save Chart</h2>
@@ -525,7 +526,7 @@ function DuplicateChartModal({
   const canOpenExisting = Boolean(restoreGeneratedChartFromSaved(chart));
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[#120843]/45 px-4">
+    <div className="fixed inset-0 z-1000 grid place-items-center bg-[#120843]/45 px-4">
       <section className="w-full max-w-lg rounded-xl bg-white p-5 text-[#100943] shadow-[0_22px_60px_rgba(20,12,54,0.28)]">
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
@@ -1069,8 +1070,8 @@ function RulingPlanetsModal({
     }, 1800);
   };
 
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[#100943]/48 px-4 py-4 backdrop-blur-sm">
+  return createPortal(
+    <div className="fixed inset-0 z-1000 grid place-items-center bg-[#100943]/48 px-4 py-4 backdrop-blur-sm">
       <section className="flex max-h-[calc(100vh-32px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#cfc6dc] bg-white shadow-[0_24px_70px_rgba(16,9,67,0.28)]">
         <div className="shrink-0 border-b border-[#eee8f4] px-6 pb-4 pt-5">
           <div className="flex items-start justify-between gap-4">
@@ -1235,7 +1236,8 @@ function RulingPlanetsModal({
           ) : null}
         </div>
       </section>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -1352,8 +1354,8 @@ function HouseSignificatorModal({
     }, 1800);
   };
 
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[#100943]/48 px-4 py-4 backdrop-blur-sm">
+  return createPortal(
+    <div className="fixed inset-0 z-1000 grid place-items-center bg-[#100943]/48 px-4 py-4 backdrop-blur-sm">
       <section className="flex max-h-[calc(100vh-32px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-[#cfc6dc] bg-white shadow-[0_24px_70px_rgba(16,9,67,0.28)]">
         <div className="shrink-0 border-b border-[#eee8f4] px-6 pb-4 pt-5">
           <div className="flex items-start justify-between gap-4">
@@ -1505,7 +1507,8 @@ function HouseSignificatorModal({
           ) : null}
         </div>
       </section>
-    </div>
+    </div>,
+    document.body
   );
 }
 

@@ -453,7 +453,7 @@ function HouseSignificatorModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-[#18202b]/45 p-4"
+      className="fixed inset-0 z-[1000] grid place-items-center bg-[#18202b]/45 p-4"
       role="presentation"
       onMouseDown={onClose}
     >
@@ -612,7 +612,7 @@ function RulingPlanetsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-[#18202b]/45 p-4"
+      className="fixed inset-0 z-[1000] grid place-items-center bg-[#18202b]/45 p-4"
       role="presentation"
       onMouseDown={onClose}
     >
