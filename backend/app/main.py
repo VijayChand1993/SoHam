@@ -149,7 +149,7 @@ def instant_prashna(request: InstantPrashnaRequest) -> InstantPrashnaResponse:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
-@app.post("/api/ai/today-prediction", response_model=TodayPredictionResponse)
+@app.post("/api/ai/today-prediction-kp", response_model=TodayPredictionResponse)
 def today_prediction(request: TodayPredictionRequest) -> TodayPredictionResponse:
     try:
         return calculate_today_prediction_response(request)

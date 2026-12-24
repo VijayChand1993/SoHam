@@ -425,7 +425,7 @@ export function calculateInstantPrashna(
 export function calculateTodayPrediction(
   payload: TodayPredictionRequest
 ): Promise<TodayPredictionResponse> {
-  return requestJson<TodayPredictionResponse>("/api/ai/today-prediction", {
+  return requestJson<TodayPredictionResponse>("/api/ai/today-prediction-kp", {
     method: "POST",
     body: JSON.stringify(payload)
   });

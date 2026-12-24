@@ -258,10 +258,26 @@ def test_today_prediction_shape(client: TestClient, monkeypatch: Any) -> None:
 
     monkeypatch.setattr("app.main.calculate_today_prediction_response", mock_prediction)
 
-    response = client.post("/api/ai/today-prediction", json=today_prediction_payload())
+    response = client.post("/api/ai/today-prediction-kp", json=today_prediction_payload())
 
     assert response.status_code == 200
     assert response.json() == {"prediction": "Mocked AI response"}
+
+
+def test_today_prediction_prompt_includes_reference_notes() -> None:
+    from app.models import TodayPredictionRequest
+    from app.services.ai_predictions import build_today_prediction_prompt
+
+    request = TodayPredictionRequest.model_validate(today_prediction_payload())
+    prompt = build_today_prediction_prompt(
+        request,
+        "Source file: General Predictions\nReference guidance for the day.",
+    )
+
+    assert "Reference notes available to the backend:" in prompt
+    assert "Source file: General Predictions" in prompt
+    assert "Reference guidance for the day." in prompt
+    assert "Moon Star Lord (STL) & its House: Su, 11 house, Libra" in prompt
 
 
 def test_house_prediction_shape(client: TestClient, monkeypatch: Any) -> None:
@@ -347,7 +363,7 @@ def test_today_prediction_rejects_invalid_rashi(client: TestClient) -> None:
     payload = today_prediction_payload()
     payload["transit_node_ra_in_base_rp_sign"]["rashi"] = "Capricon"
 
-    response = client.post("/api/ai/today-prediction", json=payload)
+    response = client.post("/api/ai/today-prediction-kp", json=payload)
 
     assert response.status_code == 422
 
@@ -356,7 +372,7 @@ def test_today_prediction_rejects_invalid_planet(client: TestClient) -> None:
     payload = today_prediction_payload()
     payload["transit_node_ra_in_base_rp_sign"]["planet"] = "Re"
 
-    response = client.post("/api/ai/today-prediction", json=payload)
+    response = client.post("/api/ai/today-prediction-kp", json=payload)
 
     assert response.status_code == 422
 
@@ -375,7 +391,7 @@ def test_today_prediction_accepts_missing_transit_nodes(
     del payload["transit_node_ke_in_base_rp_sign"]
     del payload["transit_node_ra_in_base_rp_sign"]
 
-    response = client.post("/api/ai/today-prediction", json=payload)
+    response = client.post("/api/ai/today-prediction-kp", json=payload)
 
     assert response.status_code == 200
     assert response.json() == {"prediction": "Mocked AI response"}
