@@ -159,6 +159,7 @@ def test_instant_prashna_shape(
     data = post_json("/api/kp/instant-prashna", instant_prashna_payload)
 
     assert data["mode"] == "instant_prashna"
+    assert data["question"] == instant_prashna_payload["question"]
     assert data["location"] == instant_prashna_payload["location"]
     assert data["settings"] == instant_prashna_payload["settings"]
     assert set(data["calculated_datetime"]) == {"year", "month", "day", "hour", "minute", "second"}
@@ -166,6 +167,90 @@ def test_instant_prashna_shape(
     assert len(data["d1_chart"]["houses"]) == 12
     assert len(data["bhava_chalit_chart"]["houses"]) == 12
     assert len(data["house_significators"]["houses"]) == 12
+    assert data["prashna_overview"] is None
+    assert data["prashna_prediction"] is None
+
+
+def test_instant_prashna_requires_question(
+    client: TestClient,
+    instant_prashna_payload: dict[str, Any],
+) -> None:
+    payload = dict(instant_prashna_payload)
+    payload.pop("question")
+
+    response = client.post("/api/kp/instant-prashna", json=payload)
+
+    assert response.status_code == 422
+
+
+def test_instant_prashna_prediction_missing_api_key_returns_503(
+    client: TestClient,
+    instant_prashna_payload: dict[str, Any],
+    monkeypatch: Any,
+) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    payload = {**instant_prashna_payload, "include_prediction": True}
+
+    response = client.post("/api/kp/instant-prashna", json=payload)
+
+    assert response.status_code == 503
+    assert "OPENAI_API_KEY" in response.json()["detail"]
+
+
+def test_prashna_prediction_rejects_invalid_json() -> None:
+    from app.services.prashna_predictions import parse_prashna_prediction_json
+
+    try:
+        parse_prashna_prediction_json("not-json", "mock-model", False)
+    except RuntimeError as exc:
+        assert "invalid JSON" in str(exc)
+    else:
+        raise AssertionError("Invalid Prashna JSON should raise RuntimeError")
+
+
+def test_prashna_prediction_prompt_uses_compact_chart_facts(
+    instant_prashna_payload: dict[str, Any],
+) -> None:
+    from app.models import InstantPrashnaRequest
+    from app.services.kp_calculator import calculate_instant_prashna_response
+    from app.services.prashna_predictions import (
+        PrashnaPredictionContext,
+        build_prashna_prediction_prompt,
+    )
+
+    response = calculate_instant_prashna_response(
+        InstantPrashnaRequest.model_validate(
+            {**instant_prashna_payload, "include_prediction": False}
+        )
+    )
+    prompt = build_prashna_prediction_prompt(
+        PrashnaPredictionContext(
+            question=response.question,
+            calculated_datetime=response.calculated_datetime,
+            location=response.location,
+            settings=response.settings,
+            kp_chart=response.kp_chart,
+            bhava_chalit_chart=response.bhava_chalit_chart,
+            house_significators=response.house_significators,
+        )
+    )
+
+    assert "Current chart facts:" in prompt
+    assert "KP cusp table JSON:" in prompt
+    assert '"house": 1' in prompt
+    assert '"RL":' in prompt
+    assert '"STL":' in prompt
+    assert '"SL":' in prompt
+    assert "KP planetary position table JSON:" in prompt
+    assert '"planet": "Rahu' in prompt
+    assert "Bhava Chalit planet placements JSON:" in prompt
+    assert '"bhava_house":' in prompt
+    assert "House significators JSON:" in prompt
+    assert "Direct ruling planets JSON:" in prompt
+    assert "Reference notes" not in prompt
+    assert "Reference example text" not in prompt
+    assert "KP chart:" not in prompt
+    assert "Bhava Chalit chart:" not in prompt
 
 
 def today_prediction_payload() -> dict[str, Any]:

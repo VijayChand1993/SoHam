@@ -12,12 +12,6 @@ import {
 } from "lucide-react";
 
 import {
-  BhavaChalitChartResponse,
-  D1ChartResponse,
-  HouseSignificatorsChartResponse,
-  KpChartResponse
-} from "./api/kpClient";
-import {
   deleteSavedChart,
   listSavedCharts,
   SavedChart,
@@ -25,17 +19,13 @@ import {
 } from "./api/savedChartClient";
 import { useAuth } from "./auth/AuthContext";
 import { AuthModal } from "./components/AuthModal";
+import {
+  generatedBirthChartStorageKey,
+  openSavedChartStorageKey,
+  restoreGeneratedChartFromSaved,
+  saveOpenSavedChartMetadata
+} from "./components/chart-explorer/storage";
 import { AppLayout } from "./layouts/AppLayout";
-
-type GeneratedBirthChart = {
-  d1Chart: D1ChartResponse;
-  bhavaChalitChart: BhavaChalitChartResponse;
-  houseSignificators?: HouseSignificatorsChartResponse;
-  kpChart?: KpChartResponse;
-};
-
-const generatedBirthChartStorageKey = "soham.generatedBirthChart";
-const openSavedChartStorageKey = "soham.openSavedChart";
 
 function chartModeLabel(chart: SavedChart) {
   const mode = chart.computed_snapshot?.mode;
@@ -72,32 +62,6 @@ function formatChartDate(chart: SavedChart) {
     hour12: false,
     timeZone: "UTC"
   }).format(date);
-}
-
-function snapshotRecord(chart: SavedChart) {
-  return chart.computed_snapshot as Record<string, unknown> | null;
-}
-
-function restoreGeneratedChart(chart: SavedChart): GeneratedBirthChart | null {
-  const snapshot = snapshotRecord(chart);
-  if (!snapshot || typeof snapshot !== "object") {
-    return null;
-  }
-
-  const d1Chart = snapshot.d1Chart;
-  const bhavaChalitChart = snapshot.bhavaChalitChart;
-  if (!d1Chart || !bhavaChalitChart) {
-    return null;
-  }
-
-  return {
-    d1Chart: d1Chart as D1ChartResponse,
-    bhavaChalitChart: bhavaChalitChart as BhavaChalitChartResponse,
-    houseSignificators: snapshot.houseSignificators
-      ? (snapshot.houseSignificators as HouseSignificatorsChartResponse)
-      : undefined,
-    kpChart: snapshot.kpChart ? (snapshot.kpChart as KpChartResponse) : undefined
-  };
 }
 
 export default function SavedChartsPage() {
@@ -137,7 +101,7 @@ export default function SavedChartsPage() {
   }, [isAuthenticated, refreshUser, token]);
 
   const handleOpenChart = (chart: SavedChart) => {
-    const generatedChart = restoreGeneratedChart(chart);
+    const generatedChart = restoreGeneratedChartFromSaved(chart);
     if (!generatedChart) {
       setOpenErrorByChartId((current) => ({
         ...current,
@@ -155,14 +119,7 @@ export default function SavedChartsPage() {
       generatedBirthChartStorageKey,
       JSON.stringify(generatedChart)
     );
-    window.sessionStorage.setItem(
-      openSavedChartStorageKey,
-      JSON.stringify({
-        savedChartId: chart.id,
-        title: chart.title,
-        openedAt: new Date().toISOString()
-      })
-    );
+    saveOpenSavedChartMetadata(chart);
     window.location.href = "/chart-explorer#overview";
   };
 

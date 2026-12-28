@@ -145,6 +145,8 @@ def instant_prashna(request: InstantPrashnaRequest) -> InstantPrashnaResponse:
         return calculate_instant_prashna_response(request)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 

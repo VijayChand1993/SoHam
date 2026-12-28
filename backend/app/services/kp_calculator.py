@@ -20,6 +20,10 @@ from app.models import (
     KpChartResponse,
 )
 from app.services.places import to_core_location
+from app.services.prashna_predictions import (
+    PrashnaPredictionContext,
+    calculate_prashna_prediction_response,
+)
 
 
 def _current_datetime_for_timezone(timezone_offset: float) -> BirthDateTimeRequest:
@@ -100,14 +104,38 @@ def calculate_instant_prashna_response(
         location=request.location,
         settings=request.settings,
     )
+    kp_chart = calculate_chart_response(chart_request)
+    d1_chart = calculate_d1_chart_response(chart_request)
+    bhava_chalit_chart = calculate_bhava_chalit_chart_response(chart_request)
+    house_significators = calculate_house_significators_response(chart_request)
+
+    prashna_overview = None
+    prashna_prediction = None
+    if request.include_prediction:
+        prediction_result = calculate_prashna_prediction_response(
+            PrashnaPredictionContext(
+                question=request.question,
+                calculated_datetime=calculated_datetime,
+                location=request.location,
+                settings=request.settings,
+                kp_chart=kp_chart,
+                bhava_chalit_chart=bhava_chalit_chart,
+                house_significators=house_significators,
+            )
+        )
+        prashna_overview = prediction_result.overview
+        prashna_prediction = prediction_result.prediction
 
     return InstantPrashnaResponse(
         mode="instant_prashna",
+        question=request.question,
         calculated_datetime=calculated_datetime,
         location=request.location,
         settings=request.settings,
-        kp_chart=calculate_chart_response(chart_request),
-        d1_chart=calculate_d1_chart_response(chart_request),
-        bhava_chalit_chart=calculate_bhava_chalit_chart_response(chart_request),
-        house_significators=calculate_house_significators_response(chart_request),
+        kp_chart=kp_chart,
+        d1_chart=d1_chart,
+        bhava_chalit_chart=bhava_chalit_chart,
+        house_significators=house_significators,
+        prashna_overview=prashna_overview,
+        prashna_prediction=prashna_prediction,
     )

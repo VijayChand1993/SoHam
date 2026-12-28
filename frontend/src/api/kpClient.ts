@@ -55,6 +55,8 @@ export type KpChartRequest = {
 };
 
 export type InstantPrashnaRequest = {
+  question: string;
+  include_prediction?: boolean;
   location: LocationRequest;
   settings: KpChartRequest["settings"];
 };
@@ -236,8 +238,41 @@ export type HouseSignificatorsChartResponse = {
   houses: HouseSignificator[];
 };
 
+export type PrashnaVerdictTone =
+  | "favourable"
+  | "mixed"
+  | "challenging"
+  | "neutral";
+
+export type PrashnaOverviewResponse = {
+  verdict_tone: PrashnaVerdictTone;
+  verdict_label: string;
+  summary: string;
+  expectations: string[];
+  general_guidance: string;
+  basis_label: string;
+};
+
+export type PrashnaPredictionMetadataResponse = {
+  model: string;
+  reference_notes_available: boolean;
+};
+
+export type PrashnaPredictionResponse = {
+  title: string;
+  summary: string;
+  answer: string;
+  supporting_factors: string[];
+  challenging_factors: string[];
+  detailed_reasoning: string[];
+  technical_reasoning: string[];
+  limitations: string[];
+  metadata: PrashnaPredictionMetadataResponse;
+};
+
 export type InstantPrashnaResponse = {
   mode: "instant_prashna";
+  question: string;
   calculated_datetime: BirthDateTimeRequest;
   location: Required<LocationRequest>;
   settings: KpChartRequest["settings"];
@@ -245,6 +280,8 @@ export type InstantPrashnaResponse = {
   d1_chart: D1ChartResponse;
   bhava_chalit_chart: BhavaChalitChartResponse;
   house_significators: HouseSignificatorsChartResponse;
+  prashna_overview: PrashnaOverviewResponse | null;
+  prashna_prediction: PrashnaPredictionResponse | null;
 };
 
 export type RulingPlanetPlacementRequest = {

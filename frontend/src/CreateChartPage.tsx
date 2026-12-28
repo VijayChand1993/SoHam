@@ -5,6 +5,7 @@ import {
   CircleHelp,
   Clock3,
   LocateFixed,
+  LoaderCircle,
   MapPin,
   NotebookTabs
 } from "lucide-react";
@@ -12,6 +13,7 @@ import { useEffect, useState } from "react";
 
 import {
   BhavaChalitChartResponse,
+  BirthDateTimeRequest,
   calculateBhavaChalitChart,
   calculateD1Chart,
   calculateHouseSignificators,
@@ -23,6 +25,8 @@ import {
   KpChartResponse,
   KpChartRequest,
   PlaceSearchResult,
+  PrashnaOverviewResponse,
+  PrashnaPredictionResponse,
   reversePlace,
   searchPlaces
 } from "./api/kpClient";
@@ -34,7 +38,11 @@ type GeneratedBirthChart = {
   d1Chart: D1ChartResponse;
   bhavaChalitChart: BhavaChalitChartResponse;
   houseSignificators: HouseSignificatorsChartResponse;
+  instantPrashnaDateTime?: BirthDateTimeRequest;
   kpChart: KpChartResponse;
+  prashnaOverview?: PrashnaOverviewResponse | null;
+  prashnaPrediction?: PrashnaPredictionResponse | null;
+  question?: string;
 };
 
 const generatedBirthChartStorageKey = "soham.generatedBirthChart";
@@ -335,8 +343,13 @@ function buildChartPayload({
   };
 }
 
-function buildPrashnaChartPayload(place: PlaceSearchResult): InstantPrashnaRequest {
+function buildPrashnaChartPayload(
+  place: PlaceSearchResult,
+  question: string
+): InstantPrashnaRequest {
   return {
+    question,
+    include_prediction: true,
     location: {
       name: place.display_name,
       latitude: place.latitude,
@@ -381,7 +394,11 @@ async function generateAndOpenInstantPrashnaChart(payload: InstantPrashnaRequest
     d1Chart: response.d1_chart,
     bhavaChalitChart: response.bhava_chalit_chart,
     houseSignificators: response.house_significators,
-    kpChart: response.kp_chart
+    instantPrashnaDateTime: response.calculated_datetime,
+    kpChart: response.kp_chart,
+    prashnaOverview: response.prashna_overview,
+    prashnaPrediction: response.prashna_prediction,
+    question: response.question
   };
 
   window.sessionStorage.setItem(
@@ -530,6 +547,9 @@ function BirthChartPanel() {
 }
 
 function PrashnaPanel() {
+  const [question, setQuestion] = useState(
+    "How will be my day today ?"
+  );
   const [place, setPlace] = useState(defaultBirthPlace);
   const [placeQuery, setPlaceQuery] = useState(defaultBirthPlace.display_name);
   const [formError, setFormError] = useState("");
@@ -548,12 +568,24 @@ function PrashnaPanel() {
       return;
     }
 
+    const trimmedQuestion = question.trim();
+    if (!trimmedQuestion) {
+      setFormError("Question is required.");
+      return;
+    }
+
     setIsGeneratingChart(true);
 
     try {
-      await generateAndOpenInstantPrashnaChart(buildPrashnaChartPayload(place));
+      await generateAndOpenInstantPrashnaChart(
+        buildPrashnaChartPayload(place, trimmedQuestion)
+      );
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Unable to generate Prashna chart.");
+      setFormError(
+        error instanceof Error
+          ? `Prashna chart generation failed. ${error.message}`
+          : "Unable to generate Prashna chart and prediction."
+      );
     } finally {
       setIsGeneratingChart(false);
     }
@@ -578,15 +610,16 @@ function PrashnaPanel() {
 
           <label className="block">
             <span className="mb-1.5 block text-[14px] font-semibold text-[#130d31]">
-              Question (Optional)
+              Question
             </span>
             <textarea
               className="min-h-24 w-full resize-none rounded-xl border border-[#d9d5e1] bg-white px-3 py-2.5 text-[13px] font-medium text-[#171035] outline-none shadow-[0_2px_8px_rgba(53,40,75,0.04)] focus:border-[#6a39ba]"
-              defaultValue="Will I get a job change in the next 3 months?"
               maxLength={200}
+              value={question}
+              onChange={(event) => setQuestion(event.target.value)}
             />
             <div className="mt-1.5 text-right text-[13px] font-semibold text-[#4b416d]">
-              48/200
+              {question.length}/200
             </div>
           </label>
 
@@ -605,13 +638,29 @@ function PrashnaPanel() {
             </div>
           ) : null}
 
+          {isGeneratingChart ? (
+            <div className="mt-4 rounded-xl border border-[#dfd4f2] bg-[#faf7ff] px-3 py-3 text-[#201542]">
+              <div className="flex items-center gap-2 text-[13px] font-extrabold">
+                <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin text-[#6422d6]" />
+                Preparing Prashna chart and prediction
+              </div>
+              <div className="mt-2 grid gap-1.5 text-[12px] font-semibold text-[#5a4b75]">
+                <div>Calculating KP, D1, Bhava Chalit and house significators.</div>
+                <div>Generating the AI reading for your question.</div>
+                <div>This can take a little longer than a normal chart.</div>
+              </div>
+            </div>
+          ) : null}
+
           <button
             className="mt-7 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[linear-gradient(135deg,#8a52d4_0%,#351190_100%)] px-5 text-[16px] font-extrabold text-white shadow-[0_5px_11px_rgba(61,22,139,0.28)] disabled:cursor-wait disabled:opacity-70"
             disabled={isGeneratingChart}
             type="button"
             onClick={handleGeneratePrashnaChart}
           >
-            {isGeneratingChart ? "Generating Prashna Chart..." : "Generate Prashna Chart"}
+            {isGeneratingChart
+              ? "Generating Prashna Reading..."
+              : "Generate Prashna Reading"}
             <ArrowRight aria-hidden="true" className={`h-5 w-5 ${isGeneratingChart ? "animate-pulse" : ""}`} />
           </button>
         </div>

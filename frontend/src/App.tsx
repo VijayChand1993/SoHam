@@ -1063,6 +1063,8 @@ function KpCalculatorApp() {
 
   function buildInstantPrashnaPayload() {
     return {
+      question: "General Instant Prashna reading",
+      include_prediction: true,
       location: getRequestLocation(),
       settings: buildSettings()
     };

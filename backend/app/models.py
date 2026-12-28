@@ -28,6 +28,7 @@ KP_CHART_REQUEST_EXAMPLE = {
 }
 
 INSTANT_PRASHNA_REQUEST_EXAMPLE = {
+    "question": "Will I get a job change in the next 3 months?",
     "location": {
         "name": "Pithoragarh",
         "latitude": 29.418,
@@ -177,6 +178,8 @@ class InstantPrashnaRequest(BaseModel):
         json_schema_extra={"example": INSTANT_PRASHNA_REQUEST_EXAMPLE}
     )
 
+    question: str = Field(..., min_length=1)
+    include_prediction: bool = True
     location: LocationRequest
     settings: CalculationSettingsRequest = Field(
         default_factory=CalculationSettingsRequest
@@ -540,8 +543,37 @@ class HouseSignificatorsChartResponse(BaseModel):
     houses: list[HouseSignificatorResponse]
 
 
+class PrashnaOverviewResponse(BaseModel):
+    verdict_tone: Literal["favourable", "mixed", "challenging", "neutral"]
+    verdict_label: str
+    summary: str
+    expectations: list[str] = Field(default_factory=list)
+    general_guidance: str
+    basis_label: str = "Based on Ruling Planets"
+
+
+class PrashnaPredictionMetadataResponse(BaseModel):
+    model: str = ""
+    reference_notes_available: bool = False
+
+
+class PrashnaPredictionResponse(BaseModel):
+    title: str
+    summary: str
+    answer: str
+    supporting_factors: list[str] = Field(default_factory=list)
+    challenging_factors: list[str] = Field(default_factory=list)
+    detailed_reasoning: list[str] = Field(default_factory=list)
+    technical_reasoning: list[str] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+    metadata: PrashnaPredictionMetadataResponse = Field(
+        default_factory=PrashnaPredictionMetadataResponse
+    )
+
+
 class InstantPrashnaResponse(BaseModel):
     mode: Literal["instant_prashna"]
+    question: str
     calculated_datetime: BirthDateTimeRequest
     location: LocationRequest
     settings: CalculationSettingsRequest
@@ -549,6 +581,8 @@ class InstantPrashnaResponse(BaseModel):
     d1_chart: D1ChartResponse
     bhava_chalit_chart: BhavaChalitChartResponse
     house_significators: HouseSignificatorsChartResponse
+    prashna_overview: PrashnaOverviewResponse | None = None
+    prashna_prediction: PrashnaPredictionResponse | None = None
 
 
 class PlaceSearchResult(BaseModel):

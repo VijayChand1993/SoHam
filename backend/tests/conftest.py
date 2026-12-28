@@ -140,6 +140,8 @@ def test004_paid_reference_payload() -> dict[str, Any]:
 @pytest.fixture
 def instant_prashna_payload(vj_chart_payload: dict[str, Any]) -> dict[str, Any]:
     return {
+        "question": "Will I get a job change in the next 3 months?",
+        "include_prediction": False,
         "location": deepcopy(vj_chart_payload["location"]),
         "settings": deepcopy(vj_chart_payload["settings"]),
     }
