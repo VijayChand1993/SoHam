@@ -26,6 +26,7 @@ export function ChartExplorerTabContent({
   kpChart,
   mode,
   onNavigateTab,
+  onPrashnaHouseSelect,
   onViewBasis,
   prashnaBasisModal,
   prashnaCalculatedDateTime,
@@ -33,7 +34,8 @@ export function ChartExplorerTabContent({
   prashnaLocationName,
   prashnaOverview,
   prashnaPrediction,
-  prashnaQuestion
+  prashnaQuestion,
+  selectedPrashnaHouse
 }: {
   activeTab: string;
   birthChartOverview: BirthChartOverviewProps;
@@ -42,6 +44,7 @@ export function ChartExplorerTabContent({
   kpChart?: KpChartResponse;
   mode: ChartExplorerMode;
   onNavigateTab?: (tab: string) => void;
+  onPrashnaHouseSelect?: (house: number) => void;
   onViewBasis?: () => void;
   prashnaBasisModal?: ReactNode;
   prashnaCalculatedDateTime?: BirthDateTimeRequest;
@@ -50,6 +53,7 @@ export function ChartExplorerTabContent({
   prashnaOverview?: PrashnaOverviewResponse | null;
   prashnaPrediction?: PrashnaPredictionResponse | null;
   prashnaQuestion?: string;
+  selectedPrashnaHouse?: number | null;
 }) {
   if (activeTab === "Overview") {
     return (
@@ -57,6 +61,7 @@ export function ChartExplorerTabContent({
         birthChartOverview={birthChartOverview}
         mode={mode}
         onNavigateTab={onNavigateTab}
+        onPrashnaHouseSelect={onPrashnaHouseSelect}
         onViewBasis={onViewBasis}
         prashnaBasisModal={prashnaBasisModal}
         prashnaCalculatedDateTime={prashnaCalculatedDateTime}
@@ -64,6 +69,7 @@ export function ChartExplorerTabContent({
         prashnaLocationName={prashnaLocationName}
         prashnaOverview={prashnaOverview}
         prashnaQuestion={prashnaQuestion}
+        selectedPrashnaHouse={selectedPrashnaHouse}
       />
     );
   }

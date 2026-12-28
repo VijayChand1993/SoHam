@@ -18,6 +18,8 @@ from app.models import (
     PrashnaOverviewResponse,
     PrashnaPredictionMetadataResponse,
     PrashnaPredictionResponse,
+    PrashnaRulingPlanetInterpretationRequest,
+    PrashnaRulingPlanetInterpretationResponse,
 )
 from app.services.ai_predictions import DEFAULT_OPENAI_MODEL
 
@@ -108,6 +110,67 @@ def build_direct_ruling_planets_json(
     context: PrashnaPredictionContext,
 ) -> dict[str, object]:
     return context.kp_chart.direct_ruling_planets.model_dump(mode="json")
+
+
+def build_optional_compact_cusp_rows(
+    chart: KpChartResponse | None,
+) -> list[dict[str, object]]:
+    if chart is None:
+        return []
+
+    return [
+        {
+            "house": index,
+            "sign": cusp.sign,
+            "RL": cusp.kp.rasi_lord,
+            "STL": cusp.kp.star_lord,
+            "SL": cusp.kp.sub_lord,
+        }
+        for index, cusp in enumerate(chart.cusps, start=1)
+    ]
+
+
+def build_optional_compact_planet_rows(
+    chart: KpChartResponse | None,
+) -> list[dict[str, str]]:
+    if chart is None:
+        return []
+
+    return [
+        {
+            "planet": planet.label,
+            "sign": planet.sign,
+            "RL": planet.kp.rasi_lord,
+            "STL": planet.kp.star_lord,
+            "SL": planet.kp.sub_lord,
+        }
+        for planet in chart.planets
+    ]
+
+
+def build_optional_house_significators_json(
+    house_significators: HouseSignificatorsChartResponse | None,
+) -> list[dict[str, object]]:
+    if house_significators is None:
+        return []
+
+    return [
+        house.model_dump(mode="json")
+        for house in house_significators.houses
+    ]
+
+
+def format_optional_calculated_datetime(
+    calculated_datetime: BirthDateTimeRequest | None,
+) -> str:
+    if calculated_datetime is None:
+        return "Not supplied"
+
+    return (
+        f"{calculated_datetime.year:04d}-{calculated_datetime.month:02d}-"
+        f"{calculated_datetime.day:02d} {calculated_datetime.hour:02d}:"
+        f"{calculated_datetime.minute:02d}:{calculated_datetime.second:02d}"
+    )
 
 
 def log_prashna_prediction_prompt(
@@ -229,6 +292,72 @@ Keep overview fields compact and UI-ready. Put fuller explanation in prediction 
     return prompt
 
 
+def build_prashna_ruling_planet_interpretation_prompt(
+    request: PrashnaRulingPlanetInterpretationRequest,
+) -> str:
+    location_label = "Not supplied"
+    if request.location is not None:
+        location_label = (
+            f"{request.location.name}, lat {request.location.latitude}, "
+            f"lon {request.location.longitude}, timezone offset "
+            f"{request.location.timezone}"
+        )
+
+    return f"""Act as an expert KP (Krishnamurti Paddhati) astrologer.
+
+You are generating a ruling-planets basis note for an Instant Prashna reading.
+
+Important rules:
+- Use the user's Prashna question as the interpretive frame.
+- Interpret direct ruling planets only as supporting evidence for the existing Prashna reading.
+- Do not produce a final duplicate answer to the Prashna question.
+- Do not override, replace, or contradict the main Prashna prediction.
+- Use supplied KP cusp, planetary, and house significator context when available.
+- Do not invent chart facts that are not present in the supplied context.
+- Do not use external documents, online sources, or web browsing.
+- Keep the tone explanatory and measured.
+- Return valid JSON only. Do not wrap it in markdown.
+
+User question:
+{request.question}
+
+Prashna calculation details:
+- Calculated at: {format_optional_calculated_datetime(request.calculated_datetime)}
+- Location: {location_label}
+- Ayanamsa mode: {request.settings.ayanamsa_mode}
+- House cusp method: {request.settings.house_cusp_method}
+- True nodes: {request.settings.use_true_nodes}
+- Western planets included: {request.settings.include_western_planets}
+
+Direct ruling planets JSON:
+{format_json_for_prompt(request.ruling_planets.model_dump(mode="json"))}
+
+Optional KP cusp table JSON:
+Each row contains only House, Sign, RL (rashi lord), STL (star lord), and SL (sub lord).
+{format_json_for_prompt(build_optional_compact_cusp_rows(request.kp_chart))}
+
+Optional KP planetary position table JSON:
+Each row contains only Planet, Sign, RL (rashi lord), STL (star lord), and SL (sub lord).
+{format_json_for_prompt(build_optional_compact_planet_rows(request.kp_chart))}
+
+Optional house significators JSON:
+{format_json_for_prompt(build_optional_house_significators_json(request.house_significators))}
+
+Return JSON in this exact shape:
+{{
+  "title": "short title",
+  "summary": "2-3 sentence explanation of how ruling planets color the Prashna reading without giving a duplicate final answer",
+  "question_connection": ["how a ruling planet connects to the question"],
+  "supportive_indications": ["supportive ruling-planet indication"],
+  "challenging_indications": ["challenging or qualifying ruling-planet indication"],
+  "weight": "short assessment of how much weight ruling planets add as supporting evidence",
+  "limitations": ["limitation"]
+}}
+
+Keep every array item concise. If ruling planets do not strongly connect to the question,
+say so in weight and limitations instead of forcing a conclusion."""
+
+
 def normalize_json_payload(raw_prediction: str) -> str:
     payload = raw_prediction.strip()
     if not payload.startswith("```"):
@@ -267,6 +396,25 @@ def parse_prashna_prediction_json(
     return PrashnaPredictionResult(overview=overview, prediction=prediction)
 
 
+def parse_prashna_ruling_planet_interpretation_json(
+    raw_interpretation: str,
+    model: str,
+) -> PrashnaRulingPlanetInterpretationResponse:
+    try:
+        payload = json.loads(normalize_json_payload(raw_interpretation))
+    except JSONDecodeError as exc:
+        raise RuntimeError(
+            "OpenAI returned invalid JSON for Prashna ruling planet interpretation"
+        ) from exc
+
+    return PrashnaRulingPlanetInterpretationResponse(
+        **{
+            **payload,
+            "model": model,
+        }
+    )
+
+
 def calculate_prashna_prediction_response(
     context: PrashnaPredictionContext,
 ) -> PrashnaPredictionResult:
@@ -290,4 +438,31 @@ def calculate_prashna_prediction_response(
         prediction,
         model,
         False,
+    )
+
+
+def calculate_prashna_ruling_planet_interpretation_response(
+    request: PrashnaRulingPlanetInterpretationRequest,
+) -> PrashnaRulingPlanetInterpretationResponse:
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise RuntimeError("OPENAI_API_KEY is not configured")
+
+    model = os.getenv("OPENAI_MODEL", DEFAULT_OPENAI_MODEL)
+    client = OpenAI(api_key=api_key)
+    response = client.responses.create(
+        model=model,
+        input=build_prashna_ruling_planet_interpretation_prompt(request),
+        temperature=0.25,
+    )
+
+    interpretation = response.output_text.strip()
+    if not interpretation:
+        raise RuntimeError(
+            "OpenAI returned an empty Prashna ruling planet interpretation"
+        )
+
+    return parse_prashna_ruling_planet_interpretation_json(
+        interpretation,
+        model,
     )

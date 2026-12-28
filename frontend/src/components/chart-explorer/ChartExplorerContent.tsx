@@ -20,10 +20,14 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   BhavaChalitChartResponse,
+  calculateHousePrediction,
+  calculatePrashnaRulingPlanetInterpretation,
   calculateTodayPrediction,
   calculateTransitChart,
   D1ChartResponse,
   DirectRulingPlanetItem,
+  HousePredictionResponse,
+  PrashnaRulingPlanetInterpretationResponse,
   RulingPlanetPlacementRequest,
   TodayPredictionRequest
 } from "../../api/kpClient";
@@ -34,7 +38,16 @@ import {
 } from "../../api/savedChartClient";
 import { useAuth } from "../../auth/AuthContext";
 import { ChartExplorerTabContent } from "./ChartExplorerTabContent";
+import { HouseSignificatorsModal } from "./house-significators/HouseSignificatorsModal";
+import {
+  buildHousePredictionRequest,
+  getSelectedHouseSignificatorContext
+} from "./house-significators/housePredictionUtils";
 import { BirthOverviewReading } from "./overview/birth/types";
+import {
+  formatRulingPlanetInterpretationText,
+  RulingPlanetInterpretationResult
+} from "./ruling-planets/RulingPlanetInterpretationResult";
 import { RulingPlanetsModal } from "./ruling-planets/RulingPlanetsModal";
 import { formatRole } from "./ruling-planets/rulingPlanetUtils";
 import { ChartExplorerTabs } from "./ChartExplorerTabs";
@@ -485,10 +498,23 @@ export function ChartExplorerContent({
   const [activeTab, setActiveTab] = useState(() => tabFromHash(window.location.hash));
   const [selectedHouse, setSelectedHouse] = useState<number | null>(null);
   const [selectedBhavaHouse, setSelectedBhavaHouse] = useState<number | null>(1);
+  const [selectedPrashnaHouse, setSelectedPrashnaHouse] = useState<number | null>(null);
+  const [housePredictionByHouse, setHousePredictionByHouse] = useState<
+    Record<number, HousePredictionResponse>
+  >({});
+  const [housePredictionError, setHousePredictionError] = useState("");
+  const [isHousePredictionLoading, setIsHousePredictionLoading] = useState(false);
   const [isRulingPlanetsOpen, setIsRulingPlanetsOpen] = useState(false);
   const [todayPrediction, setTodayPrediction] = useState("");
   const [todayPredictionError, setTodayPredictionError] = useState("");
   const [isTodayPredictionLoading, setIsTodayPredictionLoading] = useState(false);
+  const [
+    prashnaRulingPlanetInterpretation,
+    setPrashnaRulingPlanetInterpretation
+  ] = useState<PrashnaRulingPlanetInterpretationResponse | null>(null);
+  const [prashnaRulingPlanetError, setPrashnaRulingPlanetError] = useState("");
+  const [isPrashnaRulingPlanetLoading, setIsPrashnaRulingPlanetLoading] =
+    useState(false);
   const [isTransitEnabled, setIsTransitEnabled] = useState(false);
   const [isTransitLoading, setIsTransitLoading] = useState(false);
   const [transitChart, setTransitChart] = useState<D1ChartResponse | null>(null);
@@ -647,6 +673,9 @@ export function ChartExplorerContent({
     setTransitError("");
     setTodayPrediction("");
     setTodayPredictionError("");
+    setPrashnaRulingPlanetInterpretation(null);
+    setPrashnaRulingPlanetError("");
+    setIsPrashnaRulingPlanetLoading(false);
     setActiveTab("Overview");
     window.history.replaceState(null, "", "/chart-explorer#overview");
   }, [isAuthLoading, isAuthenticated]);
@@ -801,6 +830,60 @@ export function ChartExplorerContent({
     setSelectedHouse(null);
   };
 
+  const handlePrashnaHouseSelect = (house: number) => {
+    setSelectedPrashnaHouse(house);
+    setHousePredictionError("");
+    setIsHousePredictionLoading(false);
+  };
+
+  const handlePrashnaHouseModalClose = () => {
+    setSelectedPrashnaHouse(null);
+    setHousePredictionError("");
+    setIsHousePredictionLoading(false);
+  };
+
+  const handlePrashnaHousePrediction = async () => {
+    if (!selectedPrashnaHouse || !generatedChart) {
+      return;
+    }
+
+    setIsHousePredictionLoading(true);
+    setHousePredictionError("");
+
+    try {
+      const payload = buildHousePredictionRequest({
+        bhavaChalitChart: generatedChart.bhavaChalitChart,
+        birthDateTime:
+          generatedChart.instantPrashnaDateTime ??
+          generatedChart.kpChart?.birth_datetime ??
+          generatedChart.bhavaChalitChart.birth_datetime,
+        houseNumber: selectedPrashnaHouse,
+        houseSignificators: generatedChart.houseSignificators,
+        kpChart: generatedChart.kpChart,
+        location:
+          generatedChart.kpChart?.location ??
+          generatedChart.bhavaChalitChart.location,
+        mode: "instant_prashna",
+        question: generatedChart.question ?? null,
+        settings:
+          generatedChart.kpChart?.settings ??
+          generatedChart.bhavaChalitChart.settings
+      });
+      const response = await calculateHousePrediction(payload);
+
+      setHousePredictionByHouse((current) => ({
+        ...current,
+        [selectedPrashnaHouse]: response
+      }));
+    } catch (error) {
+      setHousePredictionError(
+        error instanceof Error ? error.message : "House prediction failed."
+      );
+    } finally {
+      setIsHousePredictionLoading(false);
+    }
+  };
+
   const handleTransitToggle = async () => {
     if (isTransitEnabled) {
       setIsTransitEnabled(false);
@@ -861,6 +944,45 @@ export function ChartExplorerContent({
     }
   };
 
+  const handlePrashnaRulingPlanetInterpretation = async () => {
+    if (prashnaRulingPlanetInterpretation) {
+      return;
+    }
+
+    if (!generatedChart?.question || !generatedChart.kpChart) {
+      setPrashnaRulingPlanetError(
+        "Instant Prashna question or KP chart data is unavailable."
+      );
+      return;
+    }
+
+    setIsPrashnaRulingPlanetLoading(true);
+    setPrashnaRulingPlanetError("");
+
+    try {
+      const response = await calculatePrashnaRulingPlanetInterpretation({
+        calculated_datetime:
+          generatedChart.instantPrashnaDateTime ??
+          generatedChart.kpChart.birth_datetime,
+        house_significators: generatedChart.houseSignificators ?? null,
+        kp_chart: generatedChart.kpChart,
+        location: generatedChart.kpChart.location,
+        question: generatedChart.question,
+        ruling_planets: generatedChart.kpChart.direct_ruling_planets,
+        settings: generatedChart.kpChart.settings
+      });
+      setPrashnaRulingPlanetInterpretation(response);
+    } catch (error) {
+      setPrashnaRulingPlanetError(
+        error instanceof Error
+          ? error.message
+          : "Ruling planet explanation failed."
+      );
+    } finally {
+      setIsPrashnaRulingPlanetLoading(false);
+    }
+  };
+
   const rashiHouses = adaptD1Houses(
     generatedChart?.d1Chart ?? null,
     isTransitEnabled ? transitChart : null
@@ -870,6 +992,20 @@ export function ChartExplorerContent({
   const chartMode: ChartExplorerMode = generatedChart
     ? generatedChartMode(generatedChart)
     : "birth_chart";
+  const selectedPrashnaHouseContext = selectedPrashnaHouse
+    ? getSelectedHouseSignificatorContext({
+        bhavaChalitChart: generatedChart?.bhavaChalitChart,
+        houseNumber: selectedPrashnaHouse,
+        houseSignificators: generatedChart?.houseSignificators,
+        kpChart: generatedChart?.kpChart
+      })
+    : null;
+  const selectedPrashnaHousePrediction = selectedPrashnaHouse
+    ? housePredictionByHouse[selectedPrashnaHouse] ?? null
+    : null;
+  const prashnaRulingPlanetResultText = formatRulingPlanetInterpretationText(
+    prashnaRulingPlanetInterpretation
+  );
 
   useEffect(() => {
     if (!generatedChart) {
@@ -1013,18 +1149,44 @@ export function ChartExplorerContent({
           kpChart={generatedChart?.kpChart}
           mode={chartMode}
           onNavigateTab={handleTabChange}
+          onPrashnaHouseSelect={handlePrashnaHouseSelect}
           onViewBasis={() => setIsRulingPlanetsOpen(true)}
-          prashnaBasisModal={isRulingPlanetsOpen ? (
-            <RulingPlanetsModal
-              isPredictionLoading={isTodayPredictionLoading}
-              items={generatedChart?.kpChart?.direct_ruling_planets.items ?? []}
-              onClose={() => setIsRulingPlanetsOpen(false)}
-              onTodayPrediction={handleTodayPrediction}
-              prediction={todayPrediction}
-              predictionError={todayPredictionError}
-              title="Ruling Planets Basis"
-            />
-          ) : null}
+          prashnaBasisModal={
+            isRulingPlanetsOpen ? (
+              <RulingPlanetsModal
+                actionLabel="Explain ruling planets"
+                emptyHelper="Ruling planets show the supporting basis for this Prashna reading."
+                isResultLoading={isPrashnaRulingPlanetLoading}
+                items={generatedChart?.kpChart?.direct_ruling_planets.items ?? []}
+                onClose={() => setIsRulingPlanetsOpen(false)}
+                onAction={handlePrashnaRulingPlanetInterpretation}
+                result={prashnaRulingPlanetResultText}
+                resultContent={
+                  prashnaRulingPlanetInterpretation ? (
+                    <RulingPlanetInterpretationResult
+                      interpretation={prashnaRulingPlanetInterpretation}
+                    />
+                  ) : undefined
+                }
+                resultError={prashnaRulingPlanetError}
+                resultEyebrow="Prashna Basis"
+                resultTitle="Ruling Planet Interpretation"
+                title="Ruling Planets Basis"
+              />
+            ) : selectedPrashnaHouseContext ? (
+              <HouseSignificatorsModal
+                bhavaHouse={selectedPrashnaHouseContext.bhavaHouse}
+                cusp={selectedPrashnaHouseContext.cusp}
+                houseNumber={selectedPrashnaHouseContext.houseNumber}
+                houseSignificator={selectedPrashnaHouseContext.houseSignificator}
+                isPredictionLoading={isHousePredictionLoading}
+                onClose={handlePrashnaHouseModalClose}
+                onGeneratePrediction={handlePrashnaHousePrediction}
+                prediction={selectedPrashnaHousePrediction}
+                predictionError={housePredictionError}
+              />
+            ) : null
+          }
           prashnaCalculatedDateTime={
             generatedChart?.instantPrashnaDateTime ??
             generatedChart?.kpChart?.birth_datetime
@@ -1037,6 +1199,7 @@ export function ChartExplorerContent({
           prashnaOverview={generatedChart?.prashnaOverview}
           prashnaPrediction={generatedChart?.prashnaPrediction}
           prashnaQuestion={generatedChart?.question}
+          selectedPrashnaHouse={selectedPrashnaHouse}
           birthChartOverview={{
             bhavaChart: {
               actionIcon: Crown,
@@ -1065,12 +1228,15 @@ export function ChartExplorerContent({
             reading: defaultBirthOverviewReading,
             rulingPlanetsModal: isRulingPlanetsOpen ? (
               <RulingPlanetsModal
-                isPredictionLoading={isTodayPredictionLoading}
+                actionLabel="Today's Prediction"
+                isResultLoading={isTodayPredictionLoading}
                 items={generatedChart?.kpChart?.direct_ruling_planets.items ?? []}
                 onClose={() => setIsRulingPlanetsOpen(false)}
-                onTodayPrediction={handleTodayPrediction}
-                prediction={todayPrediction}
-                predictionError={todayPredictionError}
+                onAction={handleTodayPrediction}
+                result={todayPrediction}
+                resultError={todayPredictionError}
+                resultEyebrow="Daily Guidance"
+                resultTitle="Today's Prediction"
                 title="Today's Ruling Planets Basis"
               />
             ) : null

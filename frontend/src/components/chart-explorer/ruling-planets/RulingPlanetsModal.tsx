@@ -8,17 +8,22 @@ import { formatRulingPlanetText } from "./rulingPlanetUtils";
 import { RulingPlanetsModalProps } from "./types";
 
 export function RulingPlanetsModal({
-  isPredictionLoading,
+  actionLabel = "Today's Prediction",
+  emptyHelper,
+  isResultLoading,
   items,
   onClose,
-  onTodayPrediction,
-  prediction,
-  predictionError,
+  onAction,
+  result,
+  resultContent,
+  resultError,
+  resultEyebrow = "Daily Guidance",
+  resultTitle = "Today's Prediction",
   title = "Ruling Planets"
 }: RulingPlanetsModalProps) {
   const [copyStatus, setCopyStatus] = useState("");
   const copyStatusTimeoutRef = useRef<number | null>(null);
-  const isPredictionDone = Boolean(prediction);
+  const isResultDone = Boolean(result);
 
   useEffect(() => {
     return () => {
@@ -34,7 +39,9 @@ export function RulingPlanetsModal({
     }
 
     try {
-      await navigator.clipboard.writeText(formatRulingPlanetText(items, prediction));
+      await navigator.clipboard.writeText(
+        formatRulingPlanetText(items, result, resultTitle)
+      );
       setCopyStatus("Copied");
     } catch {
       setCopyStatus("Copy failed");
@@ -87,84 +94,92 @@ export function RulingPlanetsModal({
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-5">
           <RulingPlanetsTable items={items} />
 
+          {!result && emptyHelper ? (
+            <p className="mt-4 rounded-xl border border-[#e7dcf5] bg-[#fbf8ff] px-4 py-3 text-[14px] font-semibold leading-6 text-[#51486a]">
+              {emptyHelper}
+            </p>
+          ) : null}
+
           <button
             className="mt-5 flex min-h-11 items-center gap-2 rounded-xl bg-[#274968] px-5 text-[16px] font-extrabold text-white shadow-[0_10px_24px_rgba(39,73,104,0.22)] disabled:cursor-default disabled:opacity-70"
-            disabled={isPredictionLoading || isPredictionDone || !items.length}
+            disabled={isResultLoading || isResultDone || !items.length}
             type="button"
-            onClick={onTodayPrediction}
+            onClick={onAction}
           >
-            {isPredictionLoading ? (
+            {isResultLoading ? (
               <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />
             ) : (
               <Sparkles aria-hidden="true" className="h-5 w-5" />
             )}
-            Today's Prediction
+            {actionLabel}
           </button>
 
-          {predictionError ? (
+          {resultError ? (
             <div className="mt-4 rounded-xl border border-[#f0c9c2] bg-[#fff3f0] px-4 py-3 text-[14px] font-semibold text-[#b83a2b]">
-              {predictionError}
+              {resultError}
             </div>
           ) : null}
 
-          {prediction ? (
+          {result ? (
             <div className="mt-4 overflow-hidden rounded-2xl border border-[#ded6e8] bg-white shadow-[0_10px_28px_rgba(30,20,61,0.08)]">
               <div className="border-b border-[#eee8f4] bg-[#f7f2fc] px-5 py-4">
                 <div className="flex items-center gap-2 text-[12px] font-extrabold uppercase tracking-[0.06em] text-[#5b21b6]">
                   <Sparkles aria-hidden="true" className="h-4 w-4" />
-                  Daily Guidance
+                  {resultEyebrow}
                 </div>
                 <h3 className="mt-1 text-[20px] font-extrabold leading-tight tracking-[-0.01em] text-[#171035]">
-                  Today's Prediction
+                  {resultTitle}
                 </h3>
               </div>
               <div className="px-5 py-4">
-                <ReactMarkdown
-                  components={{
-                    h1: ({ children }) => (
-                      <h4 className="mb-2 mt-5 border-t border-[#eee8f4] pt-4 text-[17px] font-extrabold text-[#171035] first:mt-0 first:border-t-0 first:pt-0">
-                        {children}
-                      </h4>
-                    ),
-                    h2: ({ children }) => (
-                      <h4 className="mb-2 mt-5 border-t border-[#eee8f4] pt-4 text-[17px] font-extrabold text-[#171035] first:mt-0 first:border-t-0 first:pt-0">
-                        {children}
-                      </h4>
-                    ),
-                    h3: ({ children }) => (
-                      <h4 className="mb-2 mt-5 border-t border-[#eee8f4] pt-4 text-[15px] font-extrabold uppercase tracking-[0.03em] text-[#4b2a8a] first:mt-0 first:border-t-0 first:pt-0">
-                        {children}
-                      </h4>
-                    ),
-                    p: ({ children }) => (
-                      <p className="mb-3 text-[15px] font-medium leading-7 text-[#2f2942] last:mb-0">
-                        {children}
-                      </p>
-                    ),
-                    ul: ({ children }) => (
-                      <ul className="mb-3 grid gap-2 pl-0 last:mb-0">
-                        {children}
-                      </ul>
-                    ),
-                    ol: ({ children }) => (
-                      <ol className="mb-3 list-decimal space-y-2 pl-5 text-[#2f2942] last:mb-0">
-                        {children}
-                      </ol>
-                    ),
-                    li: ({ children }) => (
-                      <li className="rounded-xl border border-[#eee8f4] bg-[#fbf9fd] px-3 py-2 text-[14px] font-semibold leading-6 text-[#2f2942]">
-                        {children}
-                      </li>
-                    ),
-                    strong: ({ children }) => (
-                      <strong className="font-extrabold text-[#171035]">
-                        {children}
-                      </strong>
-                    )
-                  }}
-                >
-                  {prediction}
-                </ReactMarkdown>
+                {resultContent ?? (
+                  <ReactMarkdown
+                    components={{
+                      h1: ({ children }) => (
+                        <h4 className="mb-2 mt-5 border-t border-[#eee8f4] pt-4 text-[17px] font-extrabold text-[#171035] first:mt-0 first:border-t-0 first:pt-0">
+                          {children}
+                        </h4>
+                      ),
+                      h2: ({ children }) => (
+                        <h4 className="mb-2 mt-5 border-t border-[#eee8f4] pt-4 text-[17px] font-extrabold text-[#171035] first:mt-0 first:border-t-0 first:pt-0">
+                          {children}
+                        </h4>
+                      ),
+                      h3: ({ children }) => (
+                        <h4 className="mb-2 mt-5 border-t border-[#eee8f4] pt-4 text-[15px] font-extrabold uppercase tracking-[0.03em] text-[#4b2a8a] first:mt-0 first:border-t-0 first:pt-0">
+                          {children}
+                        </h4>
+                      ),
+                      p: ({ children }) => (
+                        <p className="mb-3 text-[15px] font-medium leading-7 text-[#2f2942] last:mb-0">
+                          {children}
+                        </p>
+                      ),
+                      ul: ({ children }) => (
+                        <ul className="mb-3 grid gap-2 pl-0 last:mb-0">
+                          {children}
+                        </ul>
+                      ),
+                      ol: ({ children }) => (
+                        <ol className="mb-3 list-decimal space-y-2 pl-5 text-[#2f2942] last:mb-0">
+                          {children}
+                        </ol>
+                      ),
+                      li: ({ children }) => (
+                        <li className="rounded-xl border border-[#eee8f4] bg-[#fbf9fd] px-3 py-2 text-[14px] font-semibold leading-6 text-[#2f2942]">
+                          {children}
+                        </li>
+                      ),
+                      strong: ({ children }) => (
+                        <strong className="font-extrabold text-[#171035]">
+                          {children}
+                        </strong>
+                      )
+                    }}
+                  >
+                    {result}
+                  </ReactMarkdown>
+                )}
               </div>
             </div>
           ) : null}

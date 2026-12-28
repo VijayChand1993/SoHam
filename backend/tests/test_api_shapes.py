@@ -253,6 +253,221 @@ def test_prashna_prediction_prompt_uses_compact_chart_facts(
     assert "Bhava Chalit chart:" not in prompt
 
 
+def test_prashna_ruling_planet_interpretation_contract(
+    instant_prashna_payload: dict[str, Any],
+) -> None:
+    from app.models import (
+        InstantPrashnaRequest,
+        PrashnaRulingPlanetInterpretationRequest,
+        PrashnaRulingPlanetInterpretationResponse,
+    )
+    from app.services.kp_calculator import calculate_instant_prashna_response
+
+    response = calculate_instant_prashna_response(
+        InstantPrashnaRequest.model_validate(
+            {**instant_prashna_payload, "include_prediction": False}
+        )
+    )
+    request = PrashnaRulingPlanetInterpretationRequest.model_validate(
+        {
+            "question": response.question,
+            "calculated_datetime": response.calculated_datetime.model_dump(),
+            "location": response.location.model_dump(),
+            "settings": response.settings.model_dump(),
+            "ruling_planets": response.kp_chart.direct_ruling_planets.model_dump(),
+            "kp_chart": response.kp_chart.model_dump(),
+            "house_significators": response.house_significators.model_dump(),
+        }
+    )
+    interpretation = PrashnaRulingPlanetInterpretationResponse(
+        title="Ruling Planet Basis",
+        summary="Mocked summary",
+        question_connection=["Mocked connection"],
+        supportive_indications=["Mocked support"],
+        challenging_indications=["Mocked challenge"],
+        weight="Moderate supporting evidence",
+        limitations=["Mocked limitation"],
+        model="mock-model",
+    )
+
+    assert request.question == instant_prashna_payload["question"]
+    assert len(request.ruling_planets.items) > 0
+    assert request.kp_chart is not None
+    assert request.house_significators is not None
+    assert interpretation.model_dump() == {
+        "title": "Ruling Planet Basis",
+        "summary": "Mocked summary",
+        "question_connection": ["Mocked connection"],
+        "supportive_indications": ["Mocked support"],
+        "challenging_indications": ["Mocked challenge"],
+        "weight": "Moderate supporting evidence",
+        "limitations": ["Mocked limitation"],
+        "model": "mock-model",
+    }
+
+
+def test_prashna_ruling_planet_interpretation_prompt_is_basis_only(
+    instant_prashna_payload: dict[str, Any],
+) -> None:
+    from app.models import (
+        InstantPrashnaRequest,
+        PrashnaRulingPlanetInterpretationRequest,
+    )
+    from app.services.kp_calculator import calculate_instant_prashna_response
+    from app.services.prashna_predictions import (
+        build_prashna_ruling_planet_interpretation_prompt,
+    )
+
+    response = calculate_instant_prashna_response(
+        InstantPrashnaRequest.model_validate(
+            {**instant_prashna_payload, "include_prediction": False}
+        )
+    )
+    request = PrashnaRulingPlanetInterpretationRequest.model_validate(
+        {
+            "question": response.question,
+            "calculated_datetime": response.calculated_datetime.model_dump(),
+            "location": response.location.model_dump(),
+            "settings": response.settings.model_dump(),
+            "ruling_planets": response.kp_chart.direct_ruling_planets.model_dump(),
+            "kp_chart": response.kp_chart.model_dump(),
+            "house_significators": response.house_significators.model_dump(),
+        }
+    )
+
+    prompt = build_prashna_ruling_planet_interpretation_prompt(request)
+
+    assert instant_prashna_payload["question"] in prompt
+    assert "Direct ruling planets JSON:" in prompt
+    assert "Optional KP cusp table JSON:" in prompt
+    assert "Optional KP planetary position table JSON:" in prompt
+    assert "Optional house significators JSON:" in prompt
+    assert "supporting evidence" in prompt
+    assert "Do not produce a final duplicate answer" in prompt
+    assert "reference notes" not in prompt.lower()
+    assert "Reference notes available to the backend" not in prompt
+    assert "{reference_section}" not in prompt
+
+
+def test_prashna_ruling_planet_interpretation_parse_injects_model() -> None:
+    from app.services.prashna_predictions import (
+        parse_prashna_ruling_planet_interpretation_json,
+    )
+
+    interpretation = parse_prashna_ruling_planet_interpretation_json(
+        """
+        {
+          "title": "Ruling Planet Basis",
+          "summary": "The ruling planets add context without replacing the answer.",
+          "question_connection": ["Mercury connects to communication around the matter."],
+          "supportive_indications": ["The repeated significator supports movement."],
+          "challenging_indications": ["Saturn adds delay or effort."],
+          "weight": "Moderate supporting evidence",
+          "limitations": ["This is supporting evidence, not a standalone answer."],
+          "model": "ignored-model"
+        }
+        """,
+        "mock-model",
+    )
+
+    assert interpretation.model == "mock-model"
+    assert interpretation.title == "Ruling Planet Basis"
+    assert interpretation.weight == "Moderate supporting evidence"
+
+
+def test_prashna_ruling_planet_interpretation_rejects_invalid_json() -> None:
+    from app.services.prashna_predictions import (
+        parse_prashna_ruling_planet_interpretation_json,
+    )
+
+    try:
+        parse_prashna_ruling_planet_interpretation_json("not-json", "mock-model")
+    except RuntimeError as exc:
+        assert "invalid JSON" in str(exc)
+    else:
+        raise AssertionError("Invalid ruling planet interpretation JSON should fail")
+
+
+def prashna_ruling_planet_interpretation_payload(
+    instant_prashna_payload: dict[str, Any],
+) -> dict[str, Any]:
+    from app.models import InstantPrashnaRequest
+    from app.services.kp_calculator import calculate_instant_prashna_response
+
+    response = calculate_instant_prashna_response(
+        InstantPrashnaRequest.model_validate(
+            {**instant_prashna_payload, "include_prediction": False}
+        )
+    )
+    return {
+        "question": response.question,
+        "calculated_datetime": response.calculated_datetime.model_dump(),
+        "location": response.location.model_dump(),
+        "settings": response.settings.model_dump(),
+        "ruling_planets": response.kp_chart.direct_ruling_planets.model_dump(),
+        "kp_chart": response.kp_chart.model_dump(),
+        "house_significators": response.house_significators.model_dump(),
+    }
+
+
+def test_prashna_ruling_planets_interpretation_endpoint_shape(
+    client: TestClient,
+    instant_prashna_payload: dict[str, Any],
+    monkeypatch: Any,
+) -> None:
+    from app.models import PrashnaRulingPlanetInterpretationResponse
+
+    def mock_interpretation(_: Any) -> PrashnaRulingPlanetInterpretationResponse:
+        return PrashnaRulingPlanetInterpretationResponse(
+            title="Ruling Planet Basis",
+            summary="The ruling planets add context without replacing the answer.",
+            question_connection=["Mercury connects the question to communication."],
+            supportive_indications=["A repeated planet supports movement."],
+            challenging_indications=["Saturn may add delay."],
+            weight="Moderate supporting evidence",
+            limitations=["This is supporting evidence, not a standalone answer."],
+            model="mock-model",
+        )
+
+    monkeypatch.setattr(
+        "app.main.calculate_prashna_ruling_planet_interpretation_response",
+        mock_interpretation,
+    )
+
+    response = client.post(
+        "/api/ai/prashna-ruling-planets-interpretation",
+        json=prashna_ruling_planet_interpretation_payload(instant_prashna_payload),
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "title": "Ruling Planet Basis",
+        "summary": "The ruling planets add context without replacing the answer.",
+        "question_connection": ["Mercury connects the question to communication."],
+        "supportive_indications": ["A repeated planet supports movement."],
+        "challenging_indications": ["Saturn may add delay."],
+        "weight": "Moderate supporting evidence",
+        "limitations": ["This is supporting evidence, not a standalone answer."],
+        "model": "mock-model",
+    }
+
+
+def test_prashna_ruling_planets_interpretation_missing_api_key_returns_503(
+    client: TestClient,
+    instant_prashna_payload: dict[str, Any],
+    monkeypatch: Any,
+) -> None:
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    response = client.post(
+        "/api/ai/prashna-ruling-planets-interpretation",
+        json=prashna_ruling_planet_interpretation_payload(instant_prashna_payload),
+    )
+
+    assert response.status_code == 503
+    assert "OPENAI_API_KEY" in response.json()["detail"]
+
+
 def today_prediction_payload() -> dict[str, Any]:
     return {
         "asc_rashi_lord": {"planet": "Mo", "house": 5, "rashi": "Aries"},
@@ -333,6 +548,72 @@ def house_prediction_payload() -> dict[str, Any]:
             "language": "en",
         },
     }
+
+
+def test_house_prediction_defaults_to_birth_chart_mode() -> None:
+    from app.models import HousePredictionRequest
+
+    request = HousePredictionRequest.model_validate(house_prediction_payload())
+
+    assert request.mode == "birth_chart"
+    assert request.question is None
+
+
+def test_house_prediction_accepts_instant_prashna_mode_and_question() -> None:
+    from app.models import HousePredictionRequest
+
+    request = HousePredictionRequest.model_validate(
+        {
+            **house_prediction_payload(),
+            "mode": "instant_prashna",
+            "question": "Will I get a job change in the next 3 months?",
+        }
+    )
+
+    assert request.mode == "instant_prashna"
+    assert request.question == "Will I get a job change in the next 3 months?"
+
+
+def test_birth_chart_house_prediction_prompt_keeps_reference_notes() -> None:
+    from app.models import HousePredictionRequest
+    from app.services.ai_predictions import build_house_prediction_prompt
+
+    request = HousePredictionRequest.model_validate(house_prediction_payload())
+    prompt = build_house_prediction_prompt(
+        request,
+        "Source file: 4th House Notes\nReference guidance for property.",
+    )
+
+    assert "natal house indication only" in prompt
+    assert "Reference notes available to the backend:" in prompt
+    assert "Source file: 4th House Notes" in prompt
+    assert "Reference guidance for property." in prompt
+
+
+def test_instant_prashna_house_prediction_prompt_uses_question_without_references() -> None:
+    from app.models import HousePredictionRequest
+    from app.services.ai_predictions import build_house_prediction_prompt
+
+    request = HousePredictionRequest.model_validate(
+        {
+            **house_prediction_payload(),
+            "mode": "instant_prashna",
+            "question": "Will I get a job change in the next 3 months?",
+        }
+    )
+    prompt = build_house_prediction_prompt(
+        request,
+        "Source file: 4th House Notes\nReference guidance for property.",
+    )
+
+    assert "selected-house Instant Prashna prediction" in prompt
+    assert "Will I get a job change in the next 3 months?" in prompt
+    assert "Use the user's Prashna question as the primary interpretive frame." in prompt
+    assert "Treat selected house significators and Bhava Chalit occupants as the main technical evidence." in prompt
+    assert "natal house indication only" not in prompt
+    assert "Reference notes available to the backend:" not in prompt
+    assert "Source file: 4th House Notes" not in prompt
+    assert "Reference guidance for property." not in prompt
 
 
 def test_today_prediction_shape(client: TestClient, monkeypatch: Any) -> None:

@@ -1,12 +1,19 @@
+import type { ReactNode } from "react";
+
 import { DirectRulingPlanetItem } from "../../../api/kpClient";
 
 export type RulingPlanetsModalProps = {
-  isPredictionLoading: boolean;
+  actionLabel?: string;
+  emptyHelper?: string;
+  isResultLoading: boolean;
   items: DirectRulingPlanetItem[];
   onClose: () => void;
-  onTodayPrediction: () => void;
-  prediction: string;
-  predictionError: string;
+  onAction: () => void;
+  result: string;
+  resultContent?: ReactNode;
+  resultError: string;
+  resultEyebrow?: string;
+  resultTitle?: string;
   title?: string;
 };
 

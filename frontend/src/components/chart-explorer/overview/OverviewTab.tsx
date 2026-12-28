@@ -15,17 +15,20 @@ export function OverviewTab({
   birthChartOverview,
   mode,
   onNavigateTab,
+  onPrashnaHouseSelect,
   onViewBasis,
   prashnaBasisModal,
   prashnaCalculatedDateTime,
   prashnaHouses,
   prashnaLocationName,
   prashnaOverview,
-  prashnaQuestion
+  prashnaQuestion,
+  selectedPrashnaHouse
 }: {
   birthChartOverview: BirthChartOverviewProps;
   mode: ChartExplorerMode;
   onNavigateTab?: (tab: string) => void;
+  onPrashnaHouseSelect?: (house: number) => void;
   onViewBasis?: () => void;
   prashnaBasisModal?: ReactNode;
   prashnaCalculatedDateTime?: BirthDateTimeRequest;
@@ -33,6 +36,7 @@ export function OverviewTab({
   prashnaLocationName?: string;
   prashnaOverview?: PrashnaOverviewResponse | null;
   prashnaQuestion?: string;
+  selectedPrashnaHouse?: number | null;
 }) {
   if (mode === "instant_prashna") {
     return (
@@ -41,10 +45,12 @@ export function OverviewTab({
         calculatedDateTime={prashnaCalculatedDateTime}
         houses={prashnaHouses}
         locationName={prashnaLocationName}
+        onHouseSelect={onPrashnaHouseSelect}
         onNavigateTab={onNavigateTab}
         onViewBasis={onViewBasis}
         overview={prashnaOverview}
         question={prashnaQuestion}
+        selectedHouse={selectedPrashnaHouse}
       />
     );
   }

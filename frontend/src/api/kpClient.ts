@@ -270,6 +270,27 @@ export type PrashnaPredictionResponse = {
   metadata: PrashnaPredictionMetadataResponse;
 };
 
+export type PrashnaRulingPlanetInterpretationRequest = {
+  question: string;
+  calculated_datetime?: BirthDateTimeRequest | null;
+  location?: LocationRequest | null;
+  settings: KpChartRequest["settings"];
+  ruling_planets: DirectRulingPlanets;
+  kp_chart?: KpChartResponse | null;
+  house_significators?: HouseSignificatorsChartResponse | null;
+};
+
+export type PrashnaRulingPlanetInterpretationResponse = {
+  title: string;
+  summary: string;
+  question_connection: string[];
+  supportive_indications: string[];
+  challenging_indications: string[];
+  weight: string;
+  limitations: string[];
+  model: string;
+};
+
 export type InstantPrashnaResponse = {
   mode: "instant_prashna";
   question: string;
@@ -321,6 +342,8 @@ export type SelectedHousePredictionContext = {
 
 export type HousePredictionRequest = {
   house_number: number;
+  mode?: "birth_chart" | "instant_prashna";
+  question?: string | null;
   chart_context: {
     birth_datetime?: BirthDateTimeRequest | null;
     location?: LocationRequest | null;
@@ -466,6 +489,18 @@ export function calculateTodayPrediction(
     method: "POST",
     body: JSON.stringify(payload)
   });
+}
+
+export function calculatePrashnaRulingPlanetInterpretation(
+  payload: PrashnaRulingPlanetInterpretationRequest
+): Promise<PrashnaRulingPlanetInterpretationResponse> {
+  return requestJson<PrashnaRulingPlanetInterpretationResponse>(
+    "/api/ai/prashna-ruling-planets-interpretation",
+    {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }
+  );
 }
 
 export function calculateHousePrediction(

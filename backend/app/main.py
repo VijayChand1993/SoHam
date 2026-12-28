@@ -14,6 +14,8 @@ from app.models import (
     KpChartResponse,
     PlaceReverseResponse,
     PlaceSearchResponse,
+    PrashnaRulingPlanetInterpretationRequest,
+    PrashnaRulingPlanetInterpretationResponse,
     TodayPredictionRequest,
     TodayPredictionResponse,
 )
@@ -32,6 +34,9 @@ from app.services.kp_calculator import (
     calculate_transit_chart_response,
 )
 from app.services.places import nearest_place, search_places
+from app.services.prashna_predictions import (
+    calculate_prashna_ruling_planet_interpretation_response,
+)
 
 app = FastAPI(title="SoHam API")
 
@@ -165,6 +170,21 @@ def today_prediction(request: TodayPredictionRequest) -> TodayPredictionResponse
 def house_prediction(request: HousePredictionRequest) -> HousePredictionResponse:
     try:
         return calculate_house_prediction_response(request)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post(
+    "/api/ai/prashna-ruling-planets-interpretation",
+    response_model=PrashnaRulingPlanetInterpretationResponse,
+)
+def prashna_ruling_planets_interpretation(
+    request: PrashnaRulingPlanetInterpretationRequest,
+) -> PrashnaRulingPlanetInterpretationResponse:
+    try:
+        return calculate_prashna_ruling_planet_interpretation_response(request)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:

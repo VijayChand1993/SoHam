@@ -154,17 +154,19 @@ export function PrashnaOverview({
   houses,
   basisModal,
   locationName,
+  onHouseSelect,
   onNavigateTab,
   onViewBasis,
   overview,
   question,
   reading,
-  selectedHouse = 4
+  selectedHouse = null
 }: {
   basisModal?: ReactNode;
   calculatedDateTime?: BirthDateTimeRequest;
   houses?: ChartHouse[];
   locationName?: string;
+  onHouseSelect?: (house: number) => void;
   onNavigateTab?: (tab: string) => void;
   onViewBasis?: () => void;
   overview?: PrashnaOverviewResponse | null;
@@ -211,6 +213,7 @@ export function PrashnaOverview({
       <div className="space-y-5">
         <OverviewBhavaChartCard
           houses={chartHouses}
+          onHouseSelect={onHouseSelect}
           selectedHouse={selectedHouse}
           title="Bhava Chart"
         />

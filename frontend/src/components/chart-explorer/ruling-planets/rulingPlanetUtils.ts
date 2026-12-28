@@ -36,7 +36,8 @@ function formatTextTable(rows: string[][]) {
 
 export function formatRulingPlanetText(
   items: DirectRulingPlanetItem[],
-  prediction: string
+  result: string,
+  resultTitle = "Result"
 ) {
   const rows = [
     ["RP", "Planet", "Role", "House", "Rashi"],
@@ -52,7 +53,7 @@ export function formatRulingPlanetText(
   return [
     "Ruling Planets",
     formatTextTable(rows),
-    prediction ? `Today's Prediction\n${prediction}` : ""
+    result ? `${resultTitle}\n${result}` : ""
   ]
     .filter(Boolean)
     .join("\n\n");

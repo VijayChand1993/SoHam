@@ -63,6 +63,8 @@ TODAY_PREDICTION_REQUEST_EXAMPLE = {
 
 HOUSE_PREDICTION_REQUEST_EXAMPLE = {
     "house_number": 4,
+    "mode": "birth_chart",
+    "question": None,
     "chart_context": {
         "birth_datetime": {
             "year": 1990,
@@ -321,6 +323,8 @@ class HousePredictionRequest(BaseModel):
     )
 
     house_number: int = Field(..., ge=1, le=12)
+    mode: Literal["birth_chart", "instant_prashna"] = "birth_chart"
+    question: str | None = None
     chart_context: HousePredictionChartContext
     options: HousePredictionOptions = Field(default_factory=HousePredictionOptions)
 
@@ -569,6 +573,29 @@ class PrashnaPredictionResponse(BaseModel):
     metadata: PrashnaPredictionMetadataResponse = Field(
         default_factory=PrashnaPredictionMetadataResponse
     )
+
+
+class PrashnaRulingPlanetInterpretationRequest(BaseModel):
+    question: str = Field(..., min_length=1)
+    calculated_datetime: BirthDateTimeRequest | None = None
+    location: LocationRequest | None = None
+    settings: CalculationSettingsRequest = Field(
+        default_factory=CalculationSettingsRequest
+    )
+    ruling_planets: DirectRulingPlanetsResponse
+    kp_chart: KpChartResponse | None = None
+    house_significators: HouseSignificatorsChartResponse | None = None
+
+
+class PrashnaRulingPlanetInterpretationResponse(BaseModel):
+    title: str
+    summary: str
+    question_connection: list[str] = Field(default_factory=list)
+    supportive_indications: list[str] = Field(default_factory=list)
+    challenging_indications: list[str] = Field(default_factory=list)
+    weight: str
+    limitations: list[str] = Field(default_factory=list)
+    model: str = ""
 
 
 class InstantPrashnaResponse(BaseModel):
