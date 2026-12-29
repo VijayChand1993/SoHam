@@ -75,8 +75,8 @@ const defaultBirthPlace: PlaceSearchResult = {
   city: "Pithoragarh",
   state: "Uttarakhand",
   country: "India",
-  latitude: 29.5835,
-  longitude: 80.2095,
+  latitude: 29.565303,
+  longitude: 80.375261,
   timezone: 5.5,
   elevation: 0,
   source: "default"
