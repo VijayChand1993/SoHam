@@ -15,9 +15,13 @@ from app.models import (
     TodayPredictionRequest,
     TodayPredictionResponse,
 )
+from app.services.ai_config import (
+    DEFAULT_OPENAI_MODEL,
+    HOUSE_PREDICTION_TEMPERATURE,
+    TODAY_PREDICTION_TEMPERATURE,
+)
 
 
-DEFAULT_OPENAI_MODEL = "gpt-4.1-mini"
 REFERENCE_DOCS_DIR = Path(__file__).resolve().parents[1] / "reference_docs"
 TODAY_PREDICTION_DISCLAIMER = (
     "Do not claim certainty. Present this as interpretive guidance, not a "
@@ -436,7 +440,7 @@ def calculate_today_prediction_response(
     response = client.responses.create(
         model=os.getenv("OPENAI_MODEL", DEFAULT_OPENAI_MODEL),
         input=build_today_prediction_prompt(request, reference_notes),
-        temperature=0.4,
+        temperature=TODAY_PREDICTION_TEMPERATURE,
     )
 
     prediction = response.output_text.strip()
@@ -471,7 +475,7 @@ def calculate_house_prediction_response(
     response = client.responses.create(
         model=model,
         input=build_house_prediction_prompt(request, reference_notes),
-        temperature=0.3,
+        temperature=HOUSE_PREDICTION_TEMPERATURE,
     )
 
     prediction = response.output_text.strip()

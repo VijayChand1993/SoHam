@@ -1,6 +1,8 @@
 import {
   BhavaChalitChartResponse,
   BirthDateTimeRequest,
+  BirthOverviewResponse,
+  BirthPredictionsResponse,
   D1ChartResponse,
   HouseSignificatorsChartResponse,
   KpChartResponse,
@@ -9,6 +11,8 @@ import {
 } from "../../api/kpClient";
 
 export type GeneratedBirthChart = {
+  birthOverview?: BirthOverviewResponse | null;
+  birthPredictions?: BirthPredictionsResponse | null;
   d1Chart: D1ChartResponse;
   bhavaChalitChart: BhavaChalitChartResponse;
   houseSignificators?: HouseSignificatorsChartResponse;

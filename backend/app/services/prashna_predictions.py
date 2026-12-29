@@ -21,7 +21,11 @@ from app.models import (
     PrashnaRulingPlanetInterpretationRequest,
     PrashnaRulingPlanetInterpretationResponse,
 )
-from app.services.ai_predictions import DEFAULT_OPENAI_MODEL
+from app.services.ai_config import (
+    DEFAULT_OPENAI_MODEL,
+    PRASHNA_PREDICTION_TEMPERATURE,
+    PRASHNA_RULING_PLANET_INTERPRETATION_TEMPERATURE,
+)
 
 load_dotenv()
 
@@ -427,7 +431,7 @@ def calculate_prashna_prediction_response(
     response = client.responses.create(
         model=model,
         input=build_prashna_prediction_prompt(context),
-        temperature=0.3,
+        temperature=PRASHNA_PREDICTION_TEMPERATURE,
     )
 
     prediction = response.output_text.strip()
@@ -453,7 +457,7 @@ def calculate_prashna_ruling_planet_interpretation_response(
     response = client.responses.create(
         model=model,
         input=build_prashna_ruling_planet_interpretation_prompt(request),
-        temperature=0.25,
+        temperature=PRASHNA_RULING_PLANET_INTERPRETATION_TEMPERATURE,
     )
 
     interpretation = response.output_text.strip()

@@ -14,7 +14,9 @@ import { useEffect, useState } from "react";
 import {
   BhavaChalitChartResponse,
   BirthDateTimeRequest,
+  BirthOverviewResponse,
   calculateBhavaChalitChart,
+  calculateBirthOverview,
   calculateD1Chart,
   calculateHouseSignificators,
   calculateInstantPrashna,
@@ -35,6 +37,7 @@ import { AppLayout } from "./layouts/AppLayout";
 
 type Panel = "birth" | "prashna";
 type GeneratedBirthChart = {
+  birthOverview?: BirthOverviewResponse | null;
   d1Chart: D1ChartResponse;
   bhavaChalitChart: BhavaChalitChartResponse;
   houseSignificators: HouseSignificatorsChartResponse;
@@ -373,8 +376,18 @@ async function generateAndOpenChart(payload: KpChartRequest) {
     calculateBhavaChalitChart(payload),
     calculateHouseSignificators(payload)
   ]);
+  const birthOverview = await calculateBirthOverview({
+    birth_datetime: payload.birth_datetime,
+    location: payload.location,
+    settings: payload.settings,
+    kp_chart: kpChart,
+    d1_chart: d1Chart,
+    bhava_chalit_chart: bhavaChalitChart,
+    house_significators: houseSignificators
+  });
 
   const generatedChart: GeneratedBirthChart = {
+    birthOverview,
     d1Chart,
     bhavaChalitChart,
     houseSignificators,
@@ -532,13 +545,27 @@ function BirthChartPanel() {
             </div>
           ) : null}
 
+          {isGeneratingChart ? (
+            <div className="mt-4 rounded-xl border border-[#dfd4f2] bg-[#faf7ff] px-3 py-3 text-[#201542]">
+              <div className="flex items-center gap-2 text-[13px] font-extrabold">
+                <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin text-[#6422d6]" />
+                Preparing birth chart overview
+              </div>
+              <div className="mt-2 grid gap-1.5 text-[12px] font-semibold text-[#5a4b75]">
+                <div>Calculating KP, D1, Bhava Chalit and house significators.</div>
+                <div>Generating the Overview tab reading before opening Chart Explorer.</div>
+                <div>This can take a little longer because the overview uses AI.</div>
+              </div>
+            </div>
+          ) : null}
+
           <button
             className="mt-7 flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-[linear-gradient(135deg,#8a52d4_0%,#351190_100%)] px-5 text-[16px] font-extrabold text-white shadow-[0_5px_11px_rgba(61,22,139,0.28)] disabled:cursor-wait disabled:opacity-70"
             disabled={isGeneratingChart}
             type="button"
             onClick={handleGenerateChart}
           >
-            {isGeneratingChart ? "Generating Chart..." : "Generate Chart"}
+            {isGeneratingChart ? "Generating Overview..." : "Generate Chart"}
             <ArrowRight aria-hidden="true" className={`h-5 w-5 ${isGeneratingChart ? "animate-pulse" : ""}`} />
           </button>
         </div>

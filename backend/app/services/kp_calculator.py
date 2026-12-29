@@ -18,6 +18,8 @@ from app.models import (
     InstantPrashnaResponse,
     KpChartRequest,
     KpChartResponse,
+    RulingPlanetsAtTimeRequest,
+    RulingPlanetsAtTimeResponse,
 )
 from app.services.places import to_core_location
 from app.services.prashna_predictions import (
@@ -46,6 +48,24 @@ def calculate_chart_response(request: KpChartRequest) -> KpChartResponse:
         settings=CalculationSettings(**request.settings.model_dump()),
     )
     return KpChartResponse.model_validate(chart.to_dict())
+
+
+def calculate_ruling_planets_at_time_response(
+    request: RulingPlanetsAtTimeRequest,
+) -> RulingPlanetsAtTimeResponse:
+    chart_request = KpChartRequest(
+        name="Ruling Planets",
+        birth_datetime=request.calculated_datetime,
+        location=request.location,
+        settings=request.settings,
+    )
+    chart = calculate_chart_response(chart_request)
+    return RulingPlanetsAtTimeResponse(
+        calculated_datetime=request.calculated_datetime,
+        location=request.location,
+        settings=request.settings,
+        direct_ruling_planets=chart.direct_ruling_planets,
+    )
 
 
 def calculate_d1_chart_response(request: KpChartRequest) -> D1ChartResponse:

@@ -105,6 +105,19 @@ export type DirectRulingPlanets = {
   unique_planets: string[];
 };
 
+export type RulingPlanetsAtTimeRequest = {
+  calculated_datetime: BirthDateTimeRequest;
+  location: LocationRequest;
+  settings: KpChartRequest["settings"];
+};
+
+export type RulingPlanetsAtTimeResponse = {
+  calculated_datetime: BirthDateTimeRequest;
+  location: Required<LocationRequest>;
+  settings: KpChartRequest["settings"];
+  direct_ruling_planets: DirectRulingPlanets;
+};
+
 export type KpChartResponse = {
   name: string;
   birth_datetime: BirthDateTimeRequest;
@@ -305,6 +318,96 @@ export type InstantPrashnaResponse = {
   prashna_prediction: PrashnaPredictionResponse | null;
 };
 
+export type BirthLifeAreaId =
+  | "career"
+  | "marriage"
+  | "wealth"
+  | "home"
+  | "children"
+  | "health";
+
+export type BirthLifeAreaStatus = "supportive" | "mixed" | "attention";
+
+export type BirthChartContextRequest = {
+  birth_datetime: BirthDateTimeRequest;
+  location: LocationRequest;
+  settings: KpChartRequest["settings"];
+  kp_chart?: KpChartResponse | null;
+  d1_chart?: D1ChartResponse | null;
+  bhava_chalit_chart?: BhavaChalitChartResponse | null;
+  house_significators?: HouseSignificatorsChartResponse | null;
+};
+
+export type BirthOverviewRequest = BirthChartContextRequest;
+
+export type BirthOverviewResponse = {
+  chart_at_glance: {
+    title: string;
+    summary: string;
+    highlights: Array<{
+      label: string;
+      value: string;
+      basis: string[];
+    }>;
+  };
+  life_area_outlook: Array<{
+    id: BirthLifeAreaId;
+    title: string;
+    score: number;
+    status: BirthLifeAreaStatus;
+    summary: string;
+    key_factors: string[];
+  }>;
+  planetary_period: {
+    mahadasha: string;
+    antardasha: string;
+    pratyantardasha: string | null;
+    summary: string;
+    start_date: string | null;
+    end_date: string | null;
+  };
+  today_guidance: {
+    date_label: string;
+    title: string;
+    summary: string;
+    basis_label: string;
+  };
+  metadata: {
+    model: string;
+    generated_at: string;
+  };
+};
+
+export type BirthPredictionsRequest = BirthChartContextRequest & {
+  selected_life_area?: BirthLifeAreaId | null;
+};
+
+export type BirthPredictionsResponse = {
+  overview: {
+    title: string;
+    summary: string;
+  };
+  life_area_predictions: Array<{
+    id: BirthLifeAreaId;
+    title: string;
+    summary: string;
+    prediction: string;
+    score: number;
+    status: BirthLifeAreaStatus;
+    supporting_factors: string[];
+    challenging_factors: string[];
+    relevant_houses: number[];
+    relevant_planets: string[];
+    technical_reasoning: string[];
+    timing_notes: string[];
+    limitations: string[];
+  }>;
+  metadata: {
+    model: string;
+    generated_at: string;
+  };
+};
+
 export type RulingPlanetPlacementRequest = {
   planet: string;
   house: number;
@@ -473,6 +576,18 @@ export function calculateHouseSignificators(
   });
 }
 
+export function calculateRulingPlanetsAtTime(
+  payload: RulingPlanetsAtTimeRequest
+): Promise<RulingPlanetsAtTimeResponse> {
+  return requestJson<RulingPlanetsAtTimeResponse>(
+    "/api/kp/ruling-planets-at-time",
+    {
+      method: "POST",
+      body: JSON.stringify(payload)
+    }
+  );
+}
+
 export function calculateInstantPrashna(
   payload: InstantPrashnaRequest
 ): Promise<InstantPrashnaResponse> {
@@ -507,6 +622,24 @@ export function calculateHousePrediction(
   payload: HousePredictionRequest
 ): Promise<HousePredictionResponse> {
   return requestJson<HousePredictionResponse>("/api/ai/house-prediction", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function calculateBirthOverview(
+  payload: BirthOverviewRequest
+): Promise<BirthOverviewResponse> {
+  return requestJson<BirthOverviewResponse>("/api/ai/birth-overview", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function calculateBirthPredictions(
+  payload: BirthPredictionsRequest
+): Promise<BirthPredictionsResponse> {
+  return requestJson<BirthPredictionsResponse>("/api/ai/birth-predictions", {
     method: "POST",
     body: JSON.stringify(payload)
   });

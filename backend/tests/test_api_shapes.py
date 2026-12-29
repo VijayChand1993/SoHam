@@ -89,6 +89,107 @@ def test_kp_chart_shape(
     assert len(ruling_planets["unique_planets"]) > 0
 
 
+def test_ruling_planets_at_time_contract(vj_chart_payload: dict[str, Any]) -> None:
+    from app.models import (
+        RulingPlanetsAtTimeRequest,
+        RulingPlanetsAtTimeResponse,
+    )
+    from app.services.kp_calculator import calculate_ruling_planets_at_time_response
+
+    request = RulingPlanetsAtTimeRequest.model_validate(
+        {
+            "calculated_datetime": {
+                "year": 2026,
+                "month": 12,
+                "day": 24,
+                "hour": 20,
+                "minute": 30,
+                "second": 0,
+            },
+            "location": {
+                "name": "Bengaluru",
+                "latitude": 12.9716,
+                "longitude": 77.5946,
+                "timezone": 5.5,
+                "elevation": 0,
+            },
+            "settings": vj_chart_payload["settings"],
+        }
+    )
+    response = calculate_ruling_planets_at_time_response(request)
+
+    assert isinstance(response, RulingPlanetsAtTimeResponse)
+    assert response.calculated_datetime == request.calculated_datetime
+    assert response.location == request.location
+    assert response.settings == request.settings
+    assert len(response.direct_ruling_planets.items) > 0
+    assert len(response.direct_ruling_planets.unique_planets) > 0
+
+
+def test_ruling_planets_at_time_shape(
+    post_json: Callable[[str, dict[str, Any]], dict[str, Any]],
+    vj_chart_payload: dict[str, Any],
+) -> None:
+    payload = {
+        "calculated_datetime": {
+            "year": 2026,
+            "month": 12,
+            "day": 24,
+            "hour": 20,
+            "minute": 30,
+            "second": 0,
+        },
+        "location": {
+            "name": "Bengaluru",
+            "latitude": 12.9716,
+            "longitude": 77.5946,
+            "timezone": 5.5,
+            "elevation": 0,
+        },
+        "settings": vj_chart_payload["settings"],
+    }
+
+    data = post_json("/api/kp/ruling-planets-at-time", payload)
+
+    assert data["calculated_datetime"] == payload["calculated_datetime"]
+    assert data["location"] == payload["location"]
+    assert data["settings"] == payload["settings"]
+    assert set(data["direct_ruling_planets"]) == {"items", "unique_planets"}
+    assert len(data["direct_ruling_planets"]["items"]) > 0
+    assert len(data["direct_ruling_planets"]["unique_planets"]) > 0
+    assert data["calculated_datetime"] != vj_chart_payload["birth_datetime"]
+    assert data["location"] != vj_chart_payload["location"]
+
+
+def test_ruling_planets_at_time_rejects_invalid_location(
+    client: TestClient,
+    vj_chart_payload: dict[str, Any],
+) -> None:
+    response = client.post(
+        "/api/kp/ruling-planets-at-time",
+        json={
+            "calculated_datetime": {
+                "year": 2026,
+                "month": 12,
+                "day": 24,
+                "hour": 20,
+                "minute": 30,
+                "second": 0,
+            },
+            "location": {
+                "name": "Invalid latitude",
+                "latitude": 120,
+                "longitude": 77.5946,
+                "timezone": 5.5,
+                "elevation": 0,
+            },
+            "settings": vj_chart_payload["settings"],
+        },
+    )
+
+    assert response.status_code == 422
+
+
 def test_d1_chart_shape(
     post_json: Callable[[str, dict[str, Any]], dict[str, Any]],
     vj_chart_payload: dict[str, Any],
@@ -152,6 +253,360 @@ def test_house_significators_shape(
         assert len(house["levels"]) > 0
 
 
+def test_birth_overview_contract(vj_chart_payload: dict[str, Any]) -> None:
+    from app.models import (
+        BirthOverviewRequest,
+        BirthOverviewResponse,
+        KpChartRequest,
+    )
+    from app.services.kp_calculator import (
+        calculate_bhava_chalit_chart_response,
+        calculate_chart_response,
+        calculate_d1_chart_response,
+        calculate_house_significators_response,
+    )
+
+    chart_request = KpChartRequest.model_validate(vj_chart_payload)
+    request = BirthOverviewRequest(
+        birth_datetime=chart_request.birth_datetime,
+        location=chart_request.location,
+        settings=chart_request.settings,
+        kp_chart=calculate_chart_response(chart_request),
+        d1_chart=calculate_d1_chart_response(chart_request),
+        bhava_chalit_chart=calculate_bhava_chalit_chart_response(chart_request),
+        house_significators=calculate_house_significators_response(chart_request),
+    )
+    response = BirthOverviewResponse.model_validate(
+        {
+            "chart_at_glance": {
+                "title": "A thoughtful and disciplined chart pattern",
+                "summary": "Mocked overview summary.",
+                "highlights": [
+                    {
+                        "label": "Key Strength",
+                        "value": "Communication",
+                        "basis": ["Mercury is prominent."],
+                    }
+                ],
+            },
+            "life_area_outlook": [
+                {
+                    "id": "career",
+                    "title": "Career & Work",
+                    "score": 78,
+                    "status": "supportive",
+                    "summary": "Mocked career summary.",
+                    "key_factors": ["10th house receives support."],
+                }
+            ],
+            "planetary_period": {
+                "mahadasha": "Ketu",
+                "antardasha": "Saturn",
+                "pratyantardasha": None,
+                "summary": "Mocked dasha summary.",
+                "start_date": "2026-01-01",
+                "end_date": "2027-01-01",
+            },
+            "today_guidance": {
+                "date_label": "24 Dec 2026",
+                "title": "Focus on priorities.",
+                "summary": "Mocked daily guidance.",
+                "basis_label": "Based on today's ruling planets",
+            },
+            "metadata": {
+                "model": "mock-model",
+                "generated_at": "2026-12-28T00:00:00Z",
+            },
+        }
+    )
+
+    assert request.birth_datetime == chart_request.birth_datetime
+    assert request.kp_chart is not None
+    assert request.d1_chart is not None
+    assert request.bhava_chalit_chart is not None
+    assert request.house_significators is not None
+    assert response.life_area_outlook[0].id == "career"
+    assert response.life_area_outlook[0].score == 78
+    assert response.planetary_period.mahadasha == "Ketu"
+
+
+def test_birth_predictions_contract(vj_chart_payload: dict[str, Any]) -> None:
+    from app.models import (
+        BirthPredictionRequest,
+        BirthPredictionResponse,
+        KpChartRequest,
+    )
+    from app.services.kp_calculator import calculate_chart_response
+
+    chart_request = KpChartRequest.model_validate(vj_chart_payload)
+    request = BirthPredictionRequest(
+        birth_datetime=chart_request.birth_datetime,
+        location=chart_request.location,
+        settings=chart_request.settings,
+        kp_chart=calculate_chart_response(chart_request),
+        selected_life_area="career",
+    )
+    response = BirthPredictionResponse.model_validate(
+        {
+            "overview": {
+                "title": "Birth Chart Predictions",
+                "summary": "Mocked predictions summary.",
+            },
+            "life_area_predictions": [
+                {
+                    "id": "career",
+                    "title": "Career & Work",
+                    "summary": "Mocked career prediction summary.",
+                    "prediction": "Mocked detailed career prediction.",
+                    "score": 78,
+                    "status": "supportive",
+                    "supporting_factors": ["Strong 10th house connection."],
+                    "challenging_factors": ["Saturn may delay outcomes."],
+                    "relevant_houses": [2, 6, 10, 11],
+                    "relevant_planets": ["Saturn", "Mercury"],
+                    "technical_reasoning": ["Mocked KP reasoning."],
+                    "timing_notes": ["Watch the current antardasha."],
+                    "limitations": ["Requires full dasha timing later."],
+                }
+            ],
+            "metadata": {
+                "model": "mock-model",
+                "generated_at": "2026-12-28T00:00:00Z",
+            },
+        }
+    )
+
+    assert request.selected_life_area == "career"
+    assert request.kp_chart is not None
+    assert response.life_area_predictions[0].id == "career"
+    assert response.life_area_predictions[0].relevant_houses == [2, 6, 10, 11]
+    assert response.metadata.model == "mock-model"
+
+
+def test_birth_life_area_prediction_validates_house_numbers() -> None:
+    from pydantic import ValidationError
+
+    from app.models import BirthLifeAreaPredictionResponse
+
+    try:
+        BirthLifeAreaPredictionResponse.model_validate(
+            {
+                "id": "career",
+                "title": "Career & Work",
+                "summary": "Mocked summary.",
+                "prediction": "Mocked prediction.",
+                "score": 78,
+                "status": "supportive",
+                "relevant_houses": [10, 13],
+            }
+        )
+    except ValidationError as exc:
+        assert "relevant_houses" in str(exc)
+    else:
+        raise AssertionError("Invalid relevant_houses should fail validation")
+
+
+def mocked_birth_overview_response():
+    from app.models import BirthOverviewResponse
+
+    return BirthOverviewResponse.model_validate(
+        {
+            "chart_at_glance": {
+                "title": "A thoughtful and disciplined chart pattern",
+                "summary": "Mocked overview summary.",
+                "highlights": [
+                    {
+                        "label": "Key Strength",
+                        "value": "Communication",
+                        "basis": ["Mercury is prominent."],
+                    }
+                ],
+            },
+            "life_area_outlook": [
+                {
+                    "id": "career",
+                    "title": "Career & Work",
+                    "score": 78,
+                    "status": "supportive",
+                    "summary": "Mocked career summary.",
+                    "key_factors": ["10th house receives support."],
+                }
+            ],
+            "planetary_period": {
+                "mahadasha": "Ketu",
+                "antardasha": "Saturn",
+                "pratyantardasha": None,
+                "summary": "Mocked dasha summary.",
+                "start_date": "2026-01-01",
+                "end_date": "2027-01-01",
+            },
+            "today_guidance": {
+                "date_label": "24 Dec 2026",
+                "title": "Focus on priorities.",
+                "summary": "Mocked daily guidance.",
+                "basis_label": "Based on today's ruling planets",
+            },
+            "metadata": {
+                "model": "mock-model",
+                "generated_at": "2026-12-28T00:00:00Z",
+            },
+        }
+    )
+
+
+def mocked_birth_prediction_response():
+    from app.models import BirthPredictionResponse
+
+    return BirthPredictionResponse.model_validate(
+        {
+            "overview": {
+                "title": "Birth Chart Predictions",
+                "summary": "Mocked predictions summary.",
+            },
+            "life_area_predictions": [
+                {
+                    "id": "career",
+                    "title": "Career & Work",
+                    "summary": "Mocked career prediction summary.",
+                    "prediction": "Mocked detailed career prediction.",
+                    "score": 78,
+                    "status": "supportive",
+                    "supporting_factors": ["Strong 10th house connection."],
+                    "challenging_factors": ["Saturn may delay outcomes."],
+                    "relevant_houses": [2, 6, 10, 11],
+                    "relevant_planets": ["Saturn", "Mercury"],
+                    "technical_reasoning": ["Mocked KP reasoning."],
+                    "timing_notes": ["Watch the current antardasha."],
+                    "limitations": ["Requires full dasha timing later."],
+                }
+            ],
+            "metadata": {
+                "model": "mock-model",
+                "generated_at": "2026-12-28T00:00:00Z",
+            },
+        }
+    )
+
+
+def test_birth_overview_endpoint_shape(
+    client: TestClient,
+    vj_chart_payload: dict[str, Any],
+    monkeypatch: Any,
+) -> None:
+    monkeypatch.setattr(
+        "app.main.calculate_birth_overview_response",
+        lambda _: mocked_birth_overview_response(),
+    )
+
+    response = client.post("/api/ai/birth-overview", json=vj_chart_payload)
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["chart_at_glance"]["title"] == "A thoughtful and disciplined chart pattern"
+    assert data["life_area_outlook"][0]["id"] == "career"
+    assert data["planetary_period"]["mahadasha"] == "Ketu"
+    assert data["metadata"]["model"] == "mock-model"
+
+
+def test_birth_overview_runtime_error_returns_503(
+    client: TestClient,
+    vj_chart_payload: dict[str, Any],
+    monkeypatch: Any,
+) -> None:
+    def fail(_: Any) -> None:
+        raise RuntimeError("OPENAI_API_KEY is not configured")
+
+    monkeypatch.setattr("app.main.calculate_birth_overview_response", fail)
+
+    response = client.post("/api/ai/birth-overview", json=vj_chart_payload)
+
+    assert response.status_code == 503
+    assert "OPENAI_API_KEY" in response.json()["detail"]
+
+
+def test_birth_overview_unexpected_error_returns_500(
+    client: TestClient,
+    vj_chart_payload: dict[str, Any],
+    monkeypatch: Any,
+) -> None:
+    def fail(_: Any) -> None:
+        raise ValueError("unexpected overview failure")
+
+    monkeypatch.setattr("app.main.calculate_birth_overview_response", fail)
+
+    response = client.post("/api/ai/birth-overview", json=vj_chart_payload)
+
+    assert response.status_code == 500
+    assert "unexpected overview failure" in response.json()["detail"]
+
+
+def test_birth_predictions_endpoint_shape(
+    client: TestClient,
+    vj_chart_payload: dict[str, Any],
+    monkeypatch: Any,
+) -> None:
+    monkeypatch.setattr(
+        "app.main.calculate_birth_prediction_response",
+        lambda _: mocked_birth_prediction_response(),
+    )
+
+    response = client.post(
+        "/api/ai/birth-predictions",
+        json={**vj_chart_payload, "selected_life_area": "career"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["overview"]["title"] == "Birth Chart Predictions"
+    assert data["life_area_predictions"][0]["id"] == "career"
+    assert data["life_area_predictions"][0]["relevant_houses"] == [2, 6, 10, 11]
+    assert data["metadata"]["model"] == "mock-model"
+
+
+def test_birth_predictions_runtime_error_returns_503(
+    client: TestClient,
+    vj_chart_payload: dict[str, Any],
+    monkeypatch: Any,
+) -> None:
+    def fail(_: Any) -> None:
+        raise RuntimeError("OPENAI_API_KEY is not configured")
+
+    monkeypatch.setattr("app.main.calculate_birth_prediction_response", fail)
+
+    response = client.post("/api/ai/birth-predictions", json=vj_chart_payload)
+
+    assert response.status_code == 503
+    assert "OPENAI_API_KEY" in response.json()["detail"]
+
+
+def test_birth_predictions_unexpected_error_returns_500(
+    client: TestClient,
+    vj_chart_payload: dict[str, Any],
+    monkeypatch: Any,
+) -> None:
+    def fail(_: Any) -> None:
+        raise ValueError("unexpected prediction failure")
+
+    monkeypatch.setattr("app.main.calculate_birth_prediction_response", fail)
+
+    response = client.post("/api/ai/birth-predictions", json=vj_chart_payload)
+
+    assert response.status_code == 500
+    assert "unexpected prediction failure" in response.json()["detail"]
+
+
+def test_birth_predictions_rejects_invalid_selected_life_area(
+    client: TestClient,
+    vj_chart_payload: dict[str, Any],
+) -> None:
+    response = client.post(
+        "/api/ai/birth-predictions",
+        json={**vj_chart_payload, "selected_life_area": "business"},
+    )
+
+    assert response.status_code == 422
+
+
 def test_instant_prashna_shape(
     post_json: Callable[[str, dict[str, Any]], dict[str, Any]],
     instant_prashna_payload: dict[str, Any],
@@ -169,6 +624,61 @@ def test_instant_prashna_shape(
     assert len(data["house_significators"]["houses"]) == 12
     assert data["prashna_overview"] is None
     assert data["prashna_prediction"] is None
+
+
+def test_instant_prashna_prediction_response_preserves_chart_bundle(
+    instant_prashna_payload: dict[str, Any],
+    monkeypatch: Any,
+) -> None:
+    from app.models import (
+        InstantPrashnaRequest,
+        PrashnaOverviewResponse,
+        PrashnaPredictionResponse,
+    )
+    from app.services.kp_calculator import calculate_instant_prashna_response
+    from app.services.prashna_predictions import PrashnaPredictionResult
+
+    def mock_prediction(_: Any) -> PrashnaPredictionResult:
+        return PrashnaPredictionResult(
+            overview=PrashnaOverviewResponse(
+                verdict_tone="favourable",
+                verdict_label="Favourable indications",
+                summary="Mocked Prashna overview.",
+                expectations=["Mocked expectation"],
+                general_guidance="Mocked guidance.",
+                basis_label="Based on Ruling Planets",
+            ),
+            prediction=PrashnaPredictionResponse(
+                title="Mocked Prashna Prediction",
+                summary="Mocked prediction summary.",
+                answer="Mocked direct answer.",
+                supporting_factors=["Mocked support"],
+                challenging_factors=["Mocked challenge"],
+                detailed_reasoning=["Mocked detailed reasoning"],
+                technical_reasoning=["Mocked technical reasoning"],
+                limitations=["Mocked limitation"],
+            ),
+        )
+
+    monkeypatch.setattr(
+        "app.services.kp_calculator.calculate_prashna_prediction_response",
+        mock_prediction,
+    )
+
+    response = calculate_instant_prashna_response(
+        InstantPrashnaRequest.model_validate(
+            {**instant_prashna_payload, "include_prediction": True}
+        )
+    )
+
+    assert response.question == instant_prashna_payload["question"]
+    assert response.prashna_overview is not None
+    assert response.prashna_overview.verdict_label == "Favourable indications"
+    assert response.prashna_prediction is not None
+    assert response.prashna_prediction.answer == "Mocked direct answer."
+    assert len(response.kp_chart.cusps) == 12
+    assert len(response.bhava_chalit_chart.houses) == 12
+    assert len(response.house_significators.houses) == 12
 
 
 def test_instant_prashna_requires_question(

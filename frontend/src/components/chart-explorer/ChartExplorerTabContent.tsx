@@ -5,6 +5,9 @@ import { ReactNode } from "react";
 import {
   BhavaChalitChartResponse,
   BirthDateTimeRequest,
+  BirthLifeAreaId,
+  BirthOverviewResponse,
+  BirthPredictionsResponse,
   HouseSignificatorsChartResponse,
   KpChartResponse,
   PrashnaOverviewResponse,
@@ -21,12 +24,18 @@ import { VedicDetailsTab } from "./vedic/VedicDetailsTab";
 export function ChartExplorerTabContent({
   activeTab,
   birthChartOverview,
+  birthLifeAreaOutlook,
+  birthPredictions,
+  birthPredictionsError,
   bhavaChalitChart,
   houseSignificators,
+  isBirthPredictionsLoading,
   kpChart,
   mode,
+  onBirthLifeAreaSelect,
   onNavigateTab,
   onPrashnaHouseSelect,
+  onRetryBirthPredictions,
   onViewBasis,
   prashnaBasisModal,
   prashnaCalculatedDateTime,
@@ -35,16 +44,23 @@ export function ChartExplorerTabContent({
   prashnaOverview,
   prashnaPrediction,
   prashnaQuestion,
+  selectedLifeArea,
   selectedPrashnaHouse
 }: {
   activeTab: string;
   birthChartOverview: BirthChartOverviewProps;
+  birthLifeAreaOutlook?: BirthOverviewResponse["life_area_outlook"];
+  birthPredictions?: BirthPredictionsResponse | null;
+  birthPredictionsError?: string;
   bhavaChalitChart?: BhavaChalitChartResponse;
   houseSignificators?: HouseSignificatorsChartResponse;
+  isBirthPredictionsLoading?: boolean;
   kpChart?: KpChartResponse;
   mode: ChartExplorerMode;
+  onBirthLifeAreaSelect?: (lifeAreaId: BirthLifeAreaId) => void;
   onNavigateTab?: (tab: string) => void;
   onPrashnaHouseSelect?: (house: number) => void;
+  onRetryBirthPredictions?: () => void;
   onViewBasis?: () => void;
   prashnaBasisModal?: ReactNode;
   prashnaCalculatedDateTime?: BirthDateTimeRequest;
@@ -53,6 +69,7 @@ export function ChartExplorerTabContent({
   prashnaOverview?: PrashnaOverviewResponse | null;
   prashnaPrediction?: PrashnaPredictionResponse | null;
   prashnaQuestion?: string;
+  selectedLifeArea?: BirthLifeAreaId | null;
   selectedPrashnaHouse?: number | null;
 }) {
   if (activeTab === "Overview") {
@@ -92,9 +109,16 @@ export function ChartExplorerTabContent({
   if (activeTab === "Predictions") {
     return (
       <PredictionsTab
+        birthLifeAreaOutlook={birthLifeAreaOutlook}
+        birthPredictions={birthPredictions}
+        birthPredictionsError={birthPredictionsError}
+        isBirthPredictionsLoading={isBirthPredictionsLoading}
         mode={mode}
+        onBirthLifeAreaSelect={onBirthLifeAreaSelect}
+        onRetryBirthPredictions={onRetryBirthPredictions}
         prashnaPrediction={prashnaPrediction}
         prashnaQuestion={prashnaQuestion}
+        selectedLifeArea={selectedLifeArea}
       />
     );
   }

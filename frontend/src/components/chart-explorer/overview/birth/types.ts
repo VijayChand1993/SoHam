@@ -1,4 +1,5 @@
 import { ComponentType } from "react";
+import { BirthLifeAreaId } from "../../../../api/kpClient";
 import { ChartHouse } from "../../../NorthIndianDiamondChart";
 
 export type BirthOverviewIcon = ComponentType<{
@@ -9,6 +10,7 @@ export type BirthOverviewIcon = ComponentType<{
 export type BirthOverviewStatus = "supportive" | "mixed" | "attention";
 
 export type BirthOverviewHighlight = {
+  basis?: string[];
   icon: BirthOverviewIcon;
   label: string;
   value: string;
@@ -17,7 +19,8 @@ export type BirthOverviewHighlight = {
 export type BirthOverviewLifeArea = {
   description: string;
   icon: BirthOverviewIcon;
-  id: string;
+  id: BirthLifeAreaId;
+  keyFactors?: string[];
   score: number;
   status: BirthOverviewStatus;
   title: string;

@@ -3,6 +3,10 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.models import (
     BhavaChalitChartResponse,
+    BirthOverviewRequest,
+    BirthOverviewResponse,
+    BirthPredictionRequest,
+    BirthPredictionResponse,
     D1ChartResponse,
     HealthResponse,
     HousePredictionRequest,
@@ -16,6 +20,8 @@ from app.models import (
     PlaceSearchResponse,
     PrashnaRulingPlanetInterpretationRequest,
     PrashnaRulingPlanetInterpretationResponse,
+    RulingPlanetsAtTimeRequest,
+    RulingPlanetsAtTimeResponse,
     TodayPredictionRequest,
     TodayPredictionResponse,
 )
@@ -25,12 +31,15 @@ from app.services.ai_predictions import (
     calculate_house_prediction_response,
     calculate_today_prediction_response,
 )
+from app.services.birth_overview import calculate_birth_overview_response
+from app.services.birth_predictions import calculate_birth_prediction_response
 from app.services.kp_calculator import (
     calculate_bhava_chalit_chart_response,
     calculate_chart_response,
     calculate_d1_chart_response,
     calculate_house_significators_response,
     calculate_instant_prashna_response,
+    calculate_ruling_planets_at_time_response,
     calculate_transit_chart_response,
 )
 from app.services.places import nearest_place, search_places
@@ -144,6 +153,16 @@ def house_significators(request: KpChartRequest) -> HouseSignificatorsChartRespo
         raise HTTPException(status_code=500, detail=str(exc)) from exc
 
 
+@app.post("/api/kp/ruling-planets-at-time", response_model=RulingPlanetsAtTimeResponse)
+def ruling_planets_at_time(request: RulingPlanetsAtTimeRequest) -> RulingPlanetsAtTimeResponse:
+    try:
+        return calculate_ruling_planets_at_time_response(request)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
 @app.post("/api/kp/instant-prashna", response_model=InstantPrashnaResponse)
 def instant_prashna(request: InstantPrashnaRequest) -> InstantPrashnaResponse:
     try:
@@ -185,6 +204,26 @@ def prashna_ruling_planets_interpretation(
 ) -> PrashnaRulingPlanetInterpretationResponse:
     try:
         return calculate_prashna_ruling_planet_interpretation_response(request)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/api/ai/birth-overview", response_model=BirthOverviewResponse)
+def birth_overview(request: BirthOverviewRequest) -> BirthOverviewResponse:
+    try:
+        return calculate_birth_overview_response(request)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/api/ai/birth-predictions", response_model=BirthPredictionResponse)
+def birth_predictions(request: BirthPredictionRequest) -> BirthPredictionResponse:
+    try:
+        return calculate_birth_prediction_response(request)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:

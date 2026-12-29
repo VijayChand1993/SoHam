@@ -414,6 +414,19 @@ class DirectRulingPlanetsResponse(BaseModel):
     unique_planets: list[str]
 
 
+class RulingPlanetsAtTimeRequest(BaseModel):
+    calculated_datetime: BirthDateTimeRequest
+    location: LocationRequest
+    settings: CalculationSettingsRequest = Field(default_factory=CalculationSettingsRequest)
+
+
+class RulingPlanetsAtTimeResponse(BaseModel):
+    calculated_datetime: BirthDateTimeRequest
+    location: LocationRequest
+    settings: CalculationSettingsRequest
+    direct_ruling_planets: DirectRulingPlanetsResponse
+
+
 class KpChartResponse(BaseModel):
     name: str
     birth_datetime: BirthDateTimeRequest
@@ -545,6 +558,128 @@ class HouseSignificatorsChartResponse(BaseModel):
     location: LocationRequest
     settings: CalculationSettingsRequest
     houses: list[HouseSignificatorResponse]
+
+
+BirthLifeAreaId = Literal[
+    "career",
+    "marriage",
+    "wealth",
+    "home",
+    "children",
+    "health",
+]
+BirthLifeAreaStatus = Literal["supportive", "mixed", "attention"]
+
+
+class BirthChartContextRequest(BaseModel):
+    birth_datetime: BirthDateTimeRequest
+    location: LocationRequest
+    settings: CalculationSettingsRequest = Field(
+        default_factory=CalculationSettingsRequest
+    )
+    kp_chart: KpChartResponse | None = None
+    d1_chart: D1ChartResponse | None = None
+    bhava_chalit_chart: BhavaChalitChartResponse | None = None
+    house_significators: HouseSignificatorsChartResponse | None = None
+
+
+class BirthOverviewRequest(BirthChartContextRequest):
+    pass
+
+
+class BirthChartAtGlanceHighlightResponse(BaseModel):
+    label: str
+    value: str
+    basis: list[str] = Field(default_factory=list)
+
+
+class BirthChartAtGlanceResponse(BaseModel):
+    title: str
+    summary: str
+    highlights: list[BirthChartAtGlanceHighlightResponse] = Field(
+        default_factory=list
+    )
+
+
+class BirthLifeAreaOutlookResponse(BaseModel):
+    id: BirthLifeAreaId
+    title: str
+    score: int = Field(..., ge=0, le=100)
+    status: BirthLifeAreaStatus
+    summary: str
+    key_factors: list[str] = Field(default_factory=list)
+
+
+class BirthDashaPeriodResponse(BaseModel):
+    mahadasha: str
+    antardasha: str
+    pratyantardasha: str | None = None
+    summary: str
+    start_date: str | None = None
+    end_date: str | None = None
+
+
+class BirthTodayGuidanceResponse(BaseModel):
+    date_label: str
+    title: str
+    summary: str
+    basis_label: str = "Based on today's ruling planets"
+
+
+class BirthAiMetadataResponse(BaseModel):
+    model: str = ""
+    generated_at: str = ""
+
+
+class BirthOverviewResponse(BaseModel):
+    chart_at_glance: BirthChartAtGlanceResponse
+    life_area_outlook: list[BirthLifeAreaOutlookResponse] = Field(
+        default_factory=list
+    )
+    planetary_period: BirthDashaPeriodResponse
+    today_guidance: BirthTodayGuidanceResponse
+    metadata: BirthAiMetadataResponse = Field(default_factory=BirthAiMetadataResponse)
+
+
+class BirthPredictionRequest(BirthChartContextRequest):
+    selected_life_area: BirthLifeAreaId | None = None
+
+
+class BirthPredictionOverviewResponse(BaseModel):
+    title: str
+    summary: str
+
+
+class BirthLifeAreaPredictionResponse(BaseModel):
+    id: BirthLifeAreaId
+    title: str
+    summary: str
+    prediction: str
+    score: int = Field(..., ge=0, le=100)
+    status: BirthLifeAreaStatus
+    supporting_factors: list[str] = Field(default_factory=list)
+    challenging_factors: list[str] = Field(default_factory=list)
+    relevant_houses: list[int] = Field(default_factory=list)
+    relevant_planets: list[str] = Field(default_factory=list)
+    technical_reasoning: list[str] = Field(default_factory=list)
+    timing_notes: list[str] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
+
+    @field_validator("relevant_houses")
+    @classmethod
+    def validate_relevant_houses(cls, value: list[int]) -> list[int]:
+        invalid = [house for house in value if house < 1 or house > 12]
+        if invalid:
+            raise ValueError("relevant_houses must contain house numbers from 1 to 12")
+        return value
+
+
+class BirthPredictionResponse(BaseModel):
+    overview: BirthPredictionOverviewResponse
+    life_area_predictions: list[BirthLifeAreaPredictionResponse] = Field(
+        default_factory=list
+    )
+    metadata: BirthAiMetadataResponse = Field(default_factory=BirthAiMetadataResponse)
 
 
 class PrashnaOverviewResponse(BaseModel):

@@ -7,9 +7,14 @@ import {
   Sparkles
 } from "lucide-react";
 
-import { PrashnaPredictionResponse } from "../../../api/kpClient";
+import {
+  BirthLifeAreaId,
+  BirthOverviewResponse,
+  BirthPredictionsResponse,
+  PrashnaPredictionResponse
+} from "../../../api/kpClient";
 import { ChartExplorerMode } from "../types";
-import { PlaceholderTab } from "../PlaceholderTab";
+import { BirthPredictionsTab } from "./birth/BirthPredictionsTab";
 
 function BulletSection({
   items,
@@ -160,13 +165,27 @@ function PrashnaPredictionTab({
 }
 
 export function PredictionsTab({
+  birthLifeAreaOutlook,
+  birthPredictions,
+  birthPredictionsError,
+  isBirthPredictionsLoading,
   mode = "birth_chart",
+  onBirthLifeAreaSelect,
+  onRetryBirthPredictions,
   prashnaPrediction,
-  prashnaQuestion
+  prashnaQuestion,
+  selectedLifeArea
 }: {
+  birthLifeAreaOutlook?: BirthOverviewResponse["life_area_outlook"];
+  birthPredictions?: BirthPredictionsResponse | null;
+  birthPredictionsError?: string;
+  isBirthPredictionsLoading?: boolean;
   mode?: ChartExplorerMode;
+  onBirthLifeAreaSelect?: (lifeAreaId: BirthLifeAreaId) => void;
+  onRetryBirthPredictions?: () => void;
   prashnaPrediction?: PrashnaPredictionResponse | null;
   prashnaQuestion?: string;
+  selectedLifeArea?: BirthLifeAreaId | null;
 }) {
   if (mode === "instant_prashna") {
     return (
@@ -177,5 +196,15 @@ export function PredictionsTab({
     );
   }
 
-  return <PlaceholderTab activeTab="Predictions" />;
+  return (
+    <BirthPredictionsTab
+      error={birthPredictionsError}
+      isLoading={isBirthPredictionsLoading}
+      onLifeAreaSelect={onBirthLifeAreaSelect}
+      onRetry={onRetryBirthPredictions}
+      outlookAreas={birthLifeAreaOutlook}
+      predictions={birthPredictions}
+      selectedLifeArea={selectedLifeArea}
+    />
+  );
 }

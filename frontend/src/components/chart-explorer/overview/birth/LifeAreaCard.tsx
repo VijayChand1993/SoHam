@@ -1,4 +1,5 @@
 import { ChevronRight } from "lucide-react";
+import { BirthOverviewTooltip } from "./BirthOverviewTooltip";
 import { BirthOverviewLifeArea, BirthOverviewStatus } from "./types";
 
 const statusStyles: Record<BirthOverviewStatus, string> = {
@@ -20,10 +21,17 @@ type LifeAreaCardProps = {
 
 export function LifeAreaCard({ area, onSelect }: LifeAreaCardProps) {
   const Icon = area.icon;
+  const keyFactors = area.keyFactors?.filter(Boolean) ?? [];
+  const keyFactorsLabel = keyFactors.join(", ");
 
   return (
     <button
-      className="group flex h-full min-h-[106px] w-full items-start gap-3 rounded-xl border border-purple-100 bg-white/90 p-3 text-left shadow-sm transition hover:border-purple-200 hover:bg-purple-50/40"
+      aria-label={
+        keyFactorsLabel
+          ? `${area.title}: ${area.description}. ${keyFactorsLabel}`
+          : undefined
+      }
+      className="group relative flex h-full min-h-[106px] w-full items-start gap-3 rounded-xl border border-purple-100 bg-white/90 p-3 text-left shadow-sm outline-none transition hover:border-purple-200 hover:bg-purple-50/40 focus-visible:border-purple-300 focus-visible:ring-2 focus-visible:ring-purple-300"
       onClick={() => onSelect?.(area)}
       type="button"
     >
@@ -48,6 +56,7 @@ export function LifeAreaCard({ area, onSelect }: LifeAreaCardProps) {
         aria-hidden
         className="mt-auto h-5 w-5 shrink-0 text-[#080047] transition group-hover:translate-x-0.5"
       />
+      <BirthOverviewTooltip items={keyFactors} title="Key factors" />
     </button>
   );
 }

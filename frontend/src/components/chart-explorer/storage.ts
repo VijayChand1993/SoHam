@@ -1,6 +1,8 @@
 import {
   BhavaChalitChartResponse,
   BirthDateTimeRequest,
+  BirthOverviewResponse,
+  BirthPredictionsResponse,
   D1ChartResponse,
   HouseSignificatorsChartResponse,
   KpChartResponse,
@@ -126,6 +128,9 @@ export function restoreGeneratedChartFromSaved(chart: SavedChart): GeneratedBirt
   const prashnaOverview = snapshot.prashnaOverview ?? snapshot.prashna_overview;
   const prashnaPrediction =
     snapshot.prashnaPrediction ?? snapshot.prashna_prediction;
+  const birthOverview = snapshot.birthOverview ?? snapshot.birth_overview;
+  const birthPredictions =
+    snapshot.birthPredictions ?? snapshot.birth_predictions;
 
   const d1Chart = snapshot.d1Chart;
   const bhavaChalitChart = snapshot.bhavaChalitChart;
@@ -134,6 +139,10 @@ export function restoreGeneratedChartFromSaved(chart: SavedChart): GeneratedBirt
   }
 
   return {
+    birthOverview: birthOverview ? (birthOverview as BirthOverviewResponse) : null,
+    birthPredictions: birthPredictions
+      ? (birthPredictions as BirthPredictionsResponse)
+      : null,
     d1Chart: d1Chart as D1ChartResponse,
     bhavaChalitChart: bhavaChalitChart as BhavaChalitChartResponse,
     houseSignificators: snapshot.houseSignificators
@@ -165,11 +174,23 @@ export function saveOpenSavedChartMetadata(chart: SavedChart) {
 
 export function buildSavedChartPayload(
   chart: GeneratedBirthChart,
-  title: string
+  title: string,
+  cachedReadings: {
+    birthOverview?: BirthOverviewResponse | null;
+    birthPredictions?: BirthPredictionsResponse | null;
+  } = {}
 ): SavedChartCreatePayload {
   const kpChart = chart.kpChart;
   const sourceChart = kpChart ?? chart.d1Chart;
   const mode = generatedChartMode(chart);
+  const birthOverview =
+    mode === "birth_chart"
+      ? cachedReadings.birthOverview ?? chart.birthOverview ?? null
+      : null;
+  const birthPredictions =
+    mode === "birth_chart"
+      ? cachedReadings.birthPredictions ?? chart.birthPredictions ?? null
+      : null;
 
   return {
     title,
@@ -177,8 +198,14 @@ export function buildSavedChartPayload(
     birth_datetime: sourceChart.birth_datetime,
     location: sourceChart.location,
     settings: sourceChart.settings,
+    // Do not persist current-time Today Guidance modal results here. They depend
+    // on the user's selected current time/location and should regenerate on demand.
     computed_snapshot: {
       mode,
+      birthOverview,
+      birth_overview: birthOverview,
+      birthPredictions,
+      birth_predictions: birthPredictions,
       kpChart: chart.kpChart ?? null,
       d1Chart: chart.d1Chart,
       bhavaChalitChart: chart.bhavaChalitChart,

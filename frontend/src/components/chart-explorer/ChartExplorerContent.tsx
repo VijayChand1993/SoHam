@@ -20,16 +20,21 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   BhavaChalitChartResponse,
+  BirthChartContextRequest,
+  calculateRulingPlanetsAtTime,
   calculateHousePrediction,
+  calculateBirthOverview,
+  calculateBirthPredictions,
   calculatePrashnaRulingPlanetInterpretation,
   calculateTodayPrediction,
   calculateTransitChart,
+  BirthLifeAreaId,
+  BirthOverviewResponse,
+  BirthPredictionsResponse,
   D1ChartResponse,
-  DirectRulingPlanetItem,
   HousePredictionResponse,
   PrashnaRulingPlanetInterpretationResponse,
-  RulingPlanetPlacementRequest,
-  TodayPredictionRequest
+  RulingPlanetsAtTimeResponse
 } from "../../api/kpClient";
 import {
   createSavedChart,
@@ -49,8 +54,15 @@ import {
   RulingPlanetInterpretationResult
 } from "./ruling-planets/RulingPlanetInterpretationResult";
 import { RulingPlanetsModal } from "./ruling-planets/RulingPlanetsModal";
-import { formatRole } from "./ruling-planets/rulingPlanetUtils";
 import { ChartExplorerTabs } from "./ChartExplorerTabs";
+import { TodayGuidanceBasisModal } from "./today-guidance/TodayGuidanceBasisModal";
+import {
+  buildRulingPlanetsAtTimePayload,
+  buildTodayGuidanceInitialValue,
+  buildTodayPredictionPayload,
+  currentDateTimeForTimezone
+} from "./today-guidance/todayGuidanceUtils";
+import { TodayGuidanceBasisFormValue } from "./today-guidance/types";
 import {
   buildSavedChartPayload,
   chartHeaderTitle,
@@ -181,6 +193,90 @@ const defaultBirthOverviewReading: BirthOverviewReading = {
     title: "Focus on important professional priorities today."
   }
 };
+
+const lifeAreaIcons: Record<BirthLifeAreaId, BirthOverviewReading["lifeAreas"][number]["icon"]> = {
+  career: Clipboard,
+  children: UsersRound,
+  health: Sparkles,
+  home: Home,
+  marriage: Heart,
+  wealth: WalletCards
+};
+
+function highlightIconForLabel(label: string) {
+  const normalizedLabel = label.toLowerCase();
+  if (normalizedLabel.includes("opportunity")) {
+    return TrendingUp;
+  }
+  if (normalizedLabel.includes("attention")) {
+    return Target;
+  }
+  return Sparkles;
+}
+
+function mapBirthOverviewToReading(
+  overview: BirthOverviewResponse | null
+): BirthOverviewReading {
+  if (!overview) {
+    return defaultBirthOverviewReading;
+  }
+
+  return {
+    glance: {
+      highlights: overview.chart_at_glance.highlights.map((highlight) => ({
+        basis: highlight.basis,
+        icon: highlightIconForLabel(highlight.label),
+        label: highlight.label,
+        value: highlight.value
+      })),
+      summary: overview.chart_at_glance.summary,
+      title: overview.chart_at_glance.title
+    },
+    lifeAreas: overview.life_area_outlook.map((area) => ({
+      description: area.summary,
+      icon: lifeAreaIcons[area.id],
+      id: area.id,
+      keyFactors: area.key_factors,
+      score: area.score,
+      status: area.status,
+      title: area.title
+    })),
+    planetaryPeriod: {
+      antardasha: overview.planetary_period.antardasha,
+      description: overview.planetary_period.summary,
+      mahadasha: overview.planetary_period.mahadasha
+    },
+    todayGuidance: {
+      basisLabel: overview.today_guidance.basis_label,
+      dateLabel: overview.today_guidance.date_label,
+      summary: overview.today_guidance.summary,
+      title: overview.today_guidance.title
+    }
+  };
+}
+
+function buildBirthChartContextRequest(
+  chart: GeneratedBirthChart | null
+): BirthChartContextRequest | null {
+  if (!chart) {
+    return null;
+  }
+
+  const sourceChart = chart.kpChart ?? chart.d1Chart ?? chart.bhavaChalitChart;
+  if (!sourceChart) {
+    return null;
+  }
+
+  return {
+    bhava_chalit_chart: chart.bhavaChalitChart,
+    birth_datetime: sourceChart.birth_datetime,
+    d1_chart: chart.d1Chart,
+    house_significators: chart.houseSignificators ?? null,
+    kp_chart: chart.kpChart ?? null,
+    location: sourceChart.location,
+    settings: sourceChart.settings
+  };
+}
 
 function adaptPlanet(planet: {
   short_name: string;
@@ -404,86 +500,6 @@ function DuplicateChartModal({
   );
 }
 
-function currentDateTimeForTimezone(timezone: number) {
-  const now = new Date();
-  const localTime = new Date(now.getTime() + timezone * 60 * 60 * 1000);
-
-  return {
-    year: localTime.getUTCFullYear(),
-    month: localTime.getUTCMonth() + 1,
-    day: localTime.getUTCDate(),
-    hour: localTime.getUTCHours(),
-    minute: localTime.getUTCMinutes(),
-    second: localTime.getUTCSeconds()
-  };
-}
-
-function sanitizeRashi(value: string) {
-  return value.replace(/[^A-Za-z]/g, "");
-}
-
-function rulingPlanetPlacementFromItem(
-  item: DirectRulingPlanetItem
-): RulingPlanetPlacementRequest {
-  if (!item.bhava_house_number || !item.rashi) {
-    throw new Error(`${formatRole(item.role)} is missing house or rashi data.`);
-  }
-
-  return {
-    planet: item.short_name,
-    house: item.bhava_house_number,
-    rashi: sanitizeRashi(item.rashi)
-  };
-}
-
-function findRequiredRulingPlanet(
-  items: DirectRulingPlanetItem[],
-  role: string
-): RulingPlanetPlacementRequest {
-  const item = items.find((candidate) => candidate.role === role);
-  if (!item) {
-    throw new Error(`${formatRole(role)} is missing from ruling planets.`);
-  }
-
-  return rulingPlanetPlacementFromItem(item);
-}
-
-function findTransitNodeRulingPlanet(
-  items: DirectRulingPlanetItem[],
-  shortName: "Ke" | "Ra"
-): RulingPlanetPlacementRequest | undefined {
-  const item = items.find(
-    (candidate) =>
-      candidate.role === "transit_node_in_base_rp_sign" &&
-      candidate.short_name === shortName
-  );
-
-  return item ? rulingPlanetPlacementFromItem(item) : undefined;
-}
-
-function buildTodayPredictionPayload(
-  items: DirectRulingPlanetItem[]
-): TodayPredictionRequest {
-  const payload: TodayPredictionRequest = {
-    asc_rashi_lord: findRequiredRulingPlanet(items, "asc_rashi_lord"),
-    moon_placement: findRequiredRulingPlanet(items, "moon"),
-    moon_star_lord: findRequiredRulingPlanet(items, "moon_star_lord"),
-    moon_rashi_lord: findRequiredRulingPlanet(items, "moon_rashi_lord"),
-    day_lord: findRequiredRulingPlanet(items, "day_lord")
-  };
-
-  const ketuTransit = findTransitNodeRulingPlanet(items, "Ke");
-  const rahuTransit = findTransitNodeRulingPlanet(items, "Ra");
-  if (ketuTransit) {
-    payload.transit_node_ke_in_base_rp_sign = ketuTransit;
-  }
-  if (rahuTransit) {
-    payload.transit_node_ra_in_base_rp_sign = rahuTransit;
-  }
-
-  return payload;
-}
-
 export function ChartExplorerContent({
   onHeaderStateChange
 }: {
@@ -498,6 +514,13 @@ export function ChartExplorerContent({
   const [activeTab, setActiveTab] = useState(() => tabFromHash(window.location.hash));
   const [selectedHouse, setSelectedHouse] = useState<number | null>(null);
   const [selectedBhavaHouse, setSelectedBhavaHouse] = useState<number | null>(1);
+  const [selectedBirthHouseForModal, setSelectedBirthHouseForModal] =
+    useState<number | null>(null);
+  const [birthHousePredictionByHouse, setBirthHousePredictionByHouse] =
+    useState<Record<number, HousePredictionResponse>>({});
+  const [birthHousePredictionError, setBirthHousePredictionError] = useState("");
+  const [isBirthHousePredictionLoading, setIsBirthHousePredictionLoading] =
+    useState(false);
   const [selectedPrashnaHouse, setSelectedPrashnaHouse] = useState<number | null>(null);
   const [housePredictionByHouse, setHousePredictionByHouse] = useState<
     Record<number, HousePredictionResponse>
@@ -508,6 +531,17 @@ export function ChartExplorerContent({
   const [todayPrediction, setTodayPrediction] = useState("");
   const [todayPredictionError, setTodayPredictionError] = useState("");
   const [isTodayPredictionLoading, setIsTodayPredictionLoading] = useState(false);
+  const [isTodayGuidanceBasisOpen, setIsTodayGuidanceBasisOpen] = useState(false);
+  const [todayGuidanceBasisValue, setTodayGuidanceBasisValue] =
+    useState<TodayGuidanceBasisFormValue | null>(null);
+  const [todayGuidanceRulingPlanets, setTodayGuidanceRulingPlanets] =
+    useState<RulingPlanetsAtTimeResponse | null>(null);
+  const [todayGuidancePrediction, setTodayGuidancePrediction] = useState("");
+  const [todayGuidanceError, setTodayGuidanceError] = useState("");
+  const [todayGuidanceFormError, setTodayGuidanceFormError] = useState("");
+  const [isTodayGuidanceLoading, setIsTodayGuidanceLoading] = useState(false);
+  const [isTodayGuidanceGpsLoading, setIsTodayGuidanceGpsLoading] =
+    useState(false);
   const [
     prashnaRulingPlanetInterpretation,
     setPrashnaRulingPlanetInterpretation
@@ -515,6 +549,18 @@ export function ChartExplorerContent({
   const [prashnaRulingPlanetError, setPrashnaRulingPlanetError] = useState("");
   const [isPrashnaRulingPlanetLoading, setIsPrashnaRulingPlanetLoading] =
     useState(false);
+  const [birthOverview, setBirthOverview] = useState<BirthOverviewResponse | null>(
+    null
+  );
+  const [birthPredictions, setBirthPredictions] =
+    useState<BirthPredictionsResponse | null>(null);
+  const [selectedLifeArea, setSelectedLifeArea] =
+    useState<BirthLifeAreaId | null>(null);
+  const [isBirthOverviewLoading, setIsBirthOverviewLoading] = useState(false);
+  const [isBirthPredictionsLoading, setIsBirthPredictionsLoading] = useState(false);
+  const [birthOverviewError, setBirthOverviewError] = useState("");
+  const [birthPredictionsError, setBirthPredictionsError] = useState("");
+  const [birthPredictionsRetryKey, setBirthPredictionsRetryKey] = useState(0);
   const [isTransitEnabled, setIsTransitEnabled] = useState(false);
   const [isTransitLoading, setIsTransitLoading] = useState(false);
   const [transitChart, setTransitChart] = useState<D1ChartResponse | null>(null);
@@ -668,14 +714,34 @@ export function ChartExplorerContent({
     setIsSaveModalOpen(false);
     setSelectedHouse(null);
     setSelectedBhavaHouse(null);
+    setSelectedBirthHouseForModal(null);
+    setBirthHousePredictionByHouse({});
+    setBirthHousePredictionError("");
+    setIsBirthHousePredictionLoading(false);
     setTransitChart(null);
     setIsTransitEnabled(false);
     setTransitError("");
     setTodayPrediction("");
     setTodayPredictionError("");
+    setIsTodayGuidanceBasisOpen(false);
+    setTodayGuidanceBasisValue(null);
+    setTodayGuidanceRulingPlanets(null);
+    setTodayGuidancePrediction("");
+    setTodayGuidanceError("");
+    setTodayGuidanceFormError("");
+    setIsTodayGuidanceLoading(false);
+    setIsTodayGuidanceGpsLoading(false);
     setPrashnaRulingPlanetInterpretation(null);
     setPrashnaRulingPlanetError("");
     setIsPrashnaRulingPlanetLoading(false);
+    setBirthOverview(null);
+    setBirthPredictions(null);
+    setSelectedLifeArea(null);
+    setBirthPredictionsRetryKey(0);
+    setIsBirthOverviewLoading(false);
+    setIsBirthPredictionsLoading(false);
+    setBirthOverviewError("");
+    setBirthPredictionsError("");
     setActiveTab("Overview");
     window.history.replaceState(null, "", "/chart-explorer#overview");
   }, [isAuthLoading, isAuthenticated]);
@@ -740,6 +806,75 @@ export function ChartExplorerContent({
     void startSaveFlow();
   };
 
+  const handleBirthPredictionsRetry = () => {
+    setBirthPredictionsError("");
+    setBirthPredictionsRetryKey((current) => current + 1);
+  };
+
+  const closeTodayGuidanceBasis = () => {
+    setIsTodayGuidanceBasisOpen(false);
+    setTodayGuidanceFormError("");
+    setTodayGuidanceError("");
+  };
+
+  const handleTodayGuidanceBasisChange = (value: TodayGuidanceBasisFormValue) => {
+    setTodayGuidanceBasisValue(value);
+    setTodayGuidanceRulingPlanets(null);
+    setTodayGuidancePrediction("");
+    setTodayGuidanceError("");
+    setTodayGuidanceFormError("");
+  };
+
+  const openTodayGuidanceBasis = () => {
+    if (!generatedChart?.kpChart) {
+      setTodayGuidanceFormError("Generate a birth chart before viewing the basis.");
+      return;
+    }
+
+    setTodayGuidanceBasisValue(
+      buildTodayGuidanceInitialValue(
+        generatedChart.kpChart.location,
+        generatedChart.kpChart.settings
+      )
+    );
+    setTodayGuidanceRulingPlanets(null);
+    setTodayGuidancePrediction("");
+    setTodayGuidanceError("");
+    setTodayGuidanceFormError("");
+    setIsTodayGuidanceBasisOpen(true);
+  };
+
+  const handleTodayGuidanceGenerate = async () => {
+    if (!todayGuidanceBasisValue) {
+      setTodayGuidanceFormError("Select a date, time and place first.");
+      return;
+    }
+
+    setIsTodayGuidanceLoading(true);
+    setTodayGuidanceError("");
+    setTodayGuidanceFormError("");
+
+    try {
+      const rulingPlanetsResponse = await calculateRulingPlanetsAtTime(
+        buildRulingPlanetsAtTimePayload(todayGuidanceBasisValue)
+      );
+      const predictionResponse = await calculateTodayPrediction(
+        buildTodayPredictionPayload(rulingPlanetsResponse.direct_ruling_planets.items)
+      );
+
+      setTodayGuidanceRulingPlanets(rulingPlanetsResponse);
+      setTodayGuidancePrediction(predictionResponse.prediction);
+    } catch (error) {
+      setTodayGuidanceError(
+        error instanceof Error
+          ? error.message
+          : "Unable to generate today's guidance."
+      );
+    } finally {
+      setIsTodayGuidanceLoading(false);
+    }
+  };
+
   const handleConfirmSaveChart = async (title: string) => {
     if (saveFlowStatus !== "idle" || saveStatus === "saving") {
       return;
@@ -767,7 +902,10 @@ export function ChartExplorerContent({
     try {
       const savedChart = await createSavedChart(
         token,
-        buildSavedChartPayload(generatedChart, title)
+        buildSavedChartPayload(generatedChart, title, {
+          birthOverview,
+          birthPredictions
+        })
       );
       const savedMetadata = saveOpenSavedChartMetadata(savedChart);
       setOpenSavedChartMetadata(savedMetadata);
@@ -828,6 +966,61 @@ export function ChartExplorerContent({
   const handleBhavaHouseSelect = (house: number) => {
     setSelectedBhavaHouse(house);
     setSelectedHouse(null);
+  };
+
+  const handleBirthBhavaHouseSelect = (house: number) => {
+    setSelectedBhavaHouse(house);
+    setSelectedHouse(null);
+    setSelectedBirthHouseForModal(house);
+    setBirthHousePredictionError("");
+    setIsBirthHousePredictionLoading(false);
+  };
+
+  const handleBirthHouseModalClose = () => {
+    setSelectedBirthHouseForModal(null);
+    setBirthHousePredictionError("");
+    setIsBirthHousePredictionLoading(false);
+  };
+
+  const handleBirthHousePrediction = async () => {
+    if (!selectedBirthHouseForModal || !generatedChart) {
+      return;
+    }
+
+    setIsBirthHousePredictionLoading(true);
+    setBirthHousePredictionError("");
+
+    try {
+      const payload = buildHousePredictionRequest({
+        bhavaChalitChart: generatedChart.bhavaChalitChart,
+        birthDateTime:
+          generatedChart.kpChart?.birth_datetime ??
+          generatedChart.bhavaChalitChart.birth_datetime,
+        houseNumber: selectedBirthHouseForModal,
+        houseSignificators: generatedChart.houseSignificators,
+        kpChart: generatedChart.kpChart,
+        location:
+          generatedChart.kpChart?.location ??
+          generatedChart.bhavaChalitChart.location,
+        mode: "birth_chart",
+        question: null,
+        settings:
+          generatedChart.kpChart?.settings ??
+          generatedChart.bhavaChalitChart.settings
+      });
+      const response = await calculateHousePrediction(payload);
+
+      setBirthHousePredictionByHouse((current) => ({
+        ...current,
+        [selectedBirthHouseForModal]: response
+      }));
+    } catch (error) {
+      setBirthHousePredictionError(
+        error instanceof Error ? error.message : "House prediction failed."
+      );
+    } finally {
+      setIsBirthHousePredictionLoading(false);
+    }
   };
 
   const handlePrashnaHouseSelect = (house: number) => {
@@ -992,6 +1185,18 @@ export function ChartExplorerContent({
   const chartMode: ChartExplorerMode = generatedChart
     ? generatedChartMode(generatedChart)
     : "birth_chart";
+  const birthOverviewReading = mapBirthOverviewToReading(birthOverview);
+  const selectedBirthHouseContext = selectedBirthHouseForModal
+    ? getSelectedHouseSignificatorContext({
+        bhavaChalitChart: generatedChart?.bhavaChalitChart,
+        houseNumber: selectedBirthHouseForModal,
+        houseSignificators: generatedChart?.houseSignificators,
+        kpChart: generatedChart?.kpChart
+      })
+    : null;
+  const selectedBirthHousePrediction = selectedBirthHouseForModal
+    ? birthHousePredictionByHouse[selectedBirthHouseForModal] ?? null
+    : null;
   const selectedPrashnaHouseContext = selectedPrashnaHouse
     ? getSelectedHouseSignificatorContext({
         bhavaChalitChart: generatedChart?.bhavaChalitChart,
@@ -1006,6 +1211,124 @@ export function ChartExplorerContent({
   const prashnaRulingPlanetResultText = formatRulingPlanetInterpretationText(
     prashnaRulingPlanetInterpretation
   );
+
+  useEffect(() => {
+    setSelectedLifeArea(null);
+    setSelectedBirthHouseForModal(null);
+    setBirthHousePredictionByHouse({});
+    setBirthHousePredictionError("");
+    setIsBirthHousePredictionLoading(false);
+    setBirthOverview(generatedChart?.birthOverview ?? null);
+    setBirthPredictions(generatedChart?.birthPredictions ?? null);
+    setBirthOverviewError("");
+    setBirthPredictionsError("");
+  }, [generatedChart]);
+
+  useEffect(() => {
+    if (!generatedChart || chartMode !== "birth_chart") {
+      setBirthOverview(null);
+      setBirthOverviewError("");
+      setIsBirthOverviewLoading(false);
+      return;
+    }
+
+    if (generatedChart.birthOverview) {
+      setBirthOverview(generatedChart.birthOverview);
+      setBirthOverviewError("");
+      setIsBirthOverviewLoading(false);
+      return;
+    }
+
+    const payload = buildBirthChartContextRequest(generatedChart);
+    if (!payload) {
+      setBirthOverview(null);
+      setBirthOverviewError("Birth chart data is unavailable.");
+      setIsBirthOverviewLoading(false);
+      return;
+    }
+
+    let isCurrent = true;
+    setIsBirthOverviewLoading(true);
+    setBirthOverviewError("");
+
+    calculateBirthOverview(payload)
+      .then((response) => {
+        if (isCurrent) {
+          setBirthOverview(response);
+        }
+      })
+      .catch((error) => {
+        if (!isCurrent) {
+          return;
+        }
+        setBirthOverview(null);
+        setBirthOverviewError(
+          error instanceof Error ? error.message : "Birth overview failed."
+        );
+      })
+      .finally(() => {
+        if (isCurrent) {
+          setIsBirthOverviewLoading(false);
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [chartMode, generatedChart]);
+
+  useEffect(() => {
+    if (!generatedChart || chartMode !== "birth_chart") {
+      setBirthPredictions(null);
+      setBirthPredictionsError("");
+      setIsBirthPredictionsLoading(false);
+      return;
+    }
+
+    if (generatedChart.birthPredictions) {
+      setBirthPredictions(generatedChart.birthPredictions);
+      setBirthPredictionsError("");
+      setIsBirthPredictionsLoading(false);
+      return;
+    }
+
+    const payload = buildBirthChartContextRequest(generatedChart);
+    if (!payload) {
+      setBirthPredictions(null);
+      setBirthPredictionsError("Birth chart data is unavailable.");
+      setIsBirthPredictionsLoading(false);
+      return;
+    }
+
+    let isCurrent = true;
+    setIsBirthPredictionsLoading(true);
+    setBirthPredictionsError("");
+
+    calculateBirthPredictions(payload)
+      .then((response) => {
+        if (isCurrent) {
+          setBirthPredictions(response);
+        }
+      })
+      .catch((error) => {
+        if (!isCurrent) {
+          return;
+        }
+        setBirthPredictions(null);
+        setBirthPredictionsError(
+          error instanceof Error ? error.message : "Birth predictions failed."
+        );
+      })
+      .finally(() => {
+        if (isCurrent) {
+          setIsBirthPredictionsLoading(false);
+        }
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [birthPredictionsRetryKey, chartMode, generatedChart]);
 
   useEffect(() => {
     if (!generatedChart) {
@@ -1144,12 +1467,18 @@ export function ChartExplorerContent({
       {canShowExplorerTabs ? (
         <ChartExplorerTabContent
           activeTab={activeTab}
+          birthLifeAreaOutlook={birthOverview?.life_area_outlook}
+          birthPredictions={birthPredictions}
+          birthPredictionsError={birthPredictionsError}
           bhavaChalitChart={generatedChart?.bhavaChalitChart}
           houseSignificators={generatedChart?.houseSignificators}
+          isBirthPredictionsLoading={isBirthPredictionsLoading}
           kpChart={generatedChart?.kpChart}
           mode={chartMode}
+          onBirthLifeAreaSelect={setSelectedLifeArea}
           onNavigateTab={handleTabChange}
           onPrashnaHouseSelect={handlePrashnaHouseSelect}
+          onRetryBirthPredictions={handleBirthPredictionsRetry}
           onViewBasis={() => setIsRulingPlanetsOpen(true)}
           prashnaBasisModal={
             isRulingPlanetsOpen ? (
@@ -1199,6 +1528,7 @@ export function ChartExplorerContent({
           prashnaOverview={generatedChart?.prashnaOverview}
           prashnaPrediction={generatedChart?.prashnaPrediction}
           prashnaQuestion={generatedChart?.question}
+          selectedLifeArea={selectedLifeArea}
           selectedPrashnaHouse={selectedPrashnaHouse}
           birthChartOverview={{
             bhavaChart: {
@@ -1206,14 +1536,19 @@ export function ChartExplorerContent({
               actionLabel: "Ruling Planets",
               houses: bhavaHouses,
               onAction: () => setIsRulingPlanetsOpen(true),
-              onHouseSelect: handleBhavaHouseSelect,
+              onHouseSelect: handleBirthBhavaHouseSelect,
               selectedHouse: selectedBhavaHouse,
               title: "Bhava Chart"
             },
+            error: birthOverviewError,
+            isLoading: isBirthOverviewLoading,
             onDetailedPredictions: () => handleTabChange("Predictions"),
             onExploreDasha: () => handleTabChange("Dasha"),
-            onLifeAreaSelect: () => handleTabChange("Predictions"),
-            onRulingPlanetsOpen: () => setIsRulingPlanetsOpen(true),
+            onLifeAreaSelect: (area) => {
+              setSelectedLifeArea(area.id);
+              handleTabChange("Predictions");
+            },
+            onRulingPlanetsOpen: openTodayGuidanceBasis,
             rashiChart: {
               actionIcon: Orbit,
               actionLabel: "Transit Planets",
@@ -1225,21 +1560,57 @@ export function ChartExplorerContent({
               selectedHouse,
               title: "Rashi Chart (D1)"
             },
-            reading: defaultBirthOverviewReading,
-            rulingPlanetsModal: isRulingPlanetsOpen ? (
-              <RulingPlanetsModal
-                actionLabel="Today's Prediction"
-                isResultLoading={isTodayPredictionLoading}
-                items={generatedChart?.kpChart?.direct_ruling_planets.items ?? []}
-                onClose={() => setIsRulingPlanetsOpen(false)}
-                onAction={handleTodayPrediction}
-                result={todayPrediction}
-                resultError={todayPredictionError}
-                resultEyebrow="Daily Guidance"
-                resultTitle="Today's Prediction"
-                title="Today's Ruling Planets Basis"
-              />
-            ) : null
+            reading: birthOverviewReading,
+            rulingPlanetsModal: (
+              <>
+                {isRulingPlanetsOpen ? (
+                  <RulingPlanetsModal
+                    actionLabel="Today's Prediction"
+                    isResultLoading={isTodayPredictionLoading}
+                    items={generatedChart?.kpChart?.direct_ruling_planets.items ?? []}
+                    onClose={() => setIsRulingPlanetsOpen(false)}
+                    onAction={handleTodayPrediction}
+                    result={todayPrediction}
+                    resultError={todayPredictionError}
+                    resultEyebrow="Daily Guidance"
+                    resultTitle="Today's Prediction"
+                    title="Today's Ruling Planets Basis"
+                  />
+                ) : null}
+                {isTodayGuidanceBasisOpen && todayGuidanceBasisValue ? (
+                  <TodayGuidanceBasisModal
+                    error={todayGuidanceError}
+                    formError={todayGuidanceFormError}
+                    isGenerating={isTodayGuidanceLoading}
+                    isGpsLoading={isTodayGuidanceGpsLoading}
+                    onClose={closeTodayGuidanceBasis}
+                    onFormChange={handleTodayGuidanceBasisChange}
+                    onGenerate={handleTodayGuidanceGenerate}
+                    onGpsLoadingChange={setIsTodayGuidanceGpsLoading}
+                    result={{
+                      prediction: todayGuidancePrediction,
+                      rulingPlanets:
+                        todayGuidanceRulingPlanets?.direct_ruling_planets ?? null,
+                      rulingPlanetsResponse: todayGuidanceRulingPlanets
+                    }}
+                    value={todayGuidanceBasisValue}
+                  />
+                ) : null}
+                {selectedBirthHouseContext ? (
+                  <HouseSignificatorsModal
+                    bhavaHouse={selectedBirthHouseContext.bhavaHouse}
+                    cusp={selectedBirthHouseContext.cusp}
+                    houseNumber={selectedBirthHouseContext.houseNumber}
+                    houseSignificator={selectedBirthHouseContext.houseSignificator}
+                    isPredictionLoading={isBirthHousePredictionLoading}
+                    onClose={handleBirthHouseModalClose}
+                    onGeneratePrediction={handleBirthHousePrediction}
+                    prediction={selectedBirthHousePrediction}
+                    predictionError={birthHousePredictionError}
+                  />
+                ) : null}
+              </>
+            )
           }}
         />
       ) : null}
